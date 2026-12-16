@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Ezytek Clean WebReact
 
 ## Run locally
@@ -24,3 +25,7 @@ npm start
 The web server uses port 3000 by default and accepts a `PORT` environment variable. Use HTTPS for the site when the backend issues Secure cookies. If you put a reverse proxy in front of the web server, preserve the original site Host header.
 
 The React app uses the site's `/api` prefix. Vite and the production server forward those requests to `BACKEND_URL` and pass through the backend's HttpOnly session cookie. Configure the backend URL as an origin with its scheme and optional port. Leave out paths such as `/api`.
+=======
+# front
+ezytek frontend 2.0
+>>>>>>> origin/main
