@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api, assetUrl } from './api'
-import { PRODUCT_CATEGORIES, whatsappUrl } from './catalog'
+import { PRODUCT_CATEGORIES, SALES_PHONES, whatsappUrl } from './catalog'
 import { useAuth, useToast } from './context'
 import { PrivacyPolicyPage } from './LegalPages'
 import { useRequest } from './useRequest'
@@ -626,8 +626,8 @@ const government = [
   ['Indian Air Force', 'INDIAN-AIR-FORCE-1'], ['Indian Army', 'INDIAN-ARMY'],
 ]
 const contact = {
-  phone: '+919311313886',
-  displayPhone: '+91 93113 13886',
+  phone: SALES_PHONES[0].whatsapp,
+  phones: SALES_PHONES,
   email: 'info@ezytek.in',
   hours: 'Mon–Sat, 9 AM–6 PM IST',
 }
@@ -926,7 +926,11 @@ function ContactForm({ title = 'Start a conversation on WhatsApp' }) {
 
 function ContactLinks() {
   return <div className="public-contact-links">
-    <a className="public-inline" href={'tel:' + contact.phone}><Phone size={16} aria-hidden="true" /> {contact.displayPhone}</a>
+    {contact.phones.map((item) => (
+      <a key={item.href} className="public-inline" href={'tel:' + item.href}>
+        <Phone size={16} aria-hidden="true" /> Sales: {item.display}
+      </a>
+    ))}
     <a className="public-inline" href={'mailto:' + contact.email}><Mail size={16} aria-hidden="true" /> {contact.email}</a>
   </div>
 }

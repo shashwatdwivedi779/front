@@ -1,12 +1,12 @@
-import { ArrowRight, FileText, Mail, MapPin, Phone, Shield, Globe } from 'lucide-react'
+import { ArrowRight, FileText, Globe, Mail, MapPin, Phone, Shield } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { SALES_PHONES } from './catalog'
 
 const companyContact = {
   company: 'Ezytek Clean Pvt. Ltd.',
   address: '27, 28, 29/39, Amrit Steel Compound, South Side G.T. Road Industrial Area, Ghaziabad, Uttar Pradesh – 201001, India.',
   email: 'info@ezytek.in',
-  phone: '+91 93113 13886',
-  phoneHref: '+919311313886',
+  phones: SALES_PHONES,
   website: 'https://ezytekclean.com',
 }
 
@@ -38,7 +38,9 @@ function LegalContactBlock({ intro }) {
         <strong>{companyContact.company}</strong>
         <p><MapPin size={15} aria-hidden="true" /> <span>{companyContact.address}</span></p>
         <p><Mail size={15} aria-hidden="true" /> <a href={'mailto:' + companyContact.email}>{companyContact.email}</a></p>
-        <p><Phone size={15} aria-hidden="true" /> <a href={'tel:' + companyContact.phoneHref}>{companyContact.phone}</a></p>
+        {companyContact.phones.map((item) => (
+          <p key={item.href}><Phone size={15} aria-hidden="true" /> <a href={'tel:' + item.href}>Sales: {item.display}</a></p>
+        ))}
         <p><Globe size={15} aria-hidden="true" /> <a href={companyContact.website} target="_blank" rel="noopener noreferrer">{companyContact.website}</a></p>
       </div>
     </div>

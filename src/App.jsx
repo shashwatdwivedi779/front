@@ -4,7 +4,7 @@ import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { AdminComplaintDetail, AdminComplaints, AdminCustomers, AdminDashboard, AdminLayout, AdminProductEditor, AdminProducts, AdminQuotes, AdminWorkProof } from './AdminPages'
 import { AccountPage, ChangePasswordPage, ComplaintsPage, NewComplaintPage, QuotesPage } from './AccountPages'
 import { AuthPage } from './AuthPage'
-import { whatsappUrl } from './catalog'
+import { SALES_PHONES, whatsappUrl } from './catalog'
 import { PrivacyPolicyPage, TermsConditionsPage } from './LegalPages'
 import { CatalogPage, HomePage, InfoPage, ProductPage, QuotePage, SavedPage, WorkProofPage } from './PublicPages'
 import { useAuth } from './context'
@@ -71,7 +71,9 @@ function SiteLayout() {
           </Link>
           <p>Industrial cleaning equipment, automated vehicle washing systems, and turnkey plants engineered for automotive, railway, and industrial operations across India.</p>
           <div className="site-footer-contact">
-            <a href="tel:+919311313886"><Phone size={14} aria-hidden="true" /> +91 93113 13886</a>
+            {SALES_PHONES.map((item) => (
+              <a key={item.href} href={'tel:' + item.href}><Phone size={14} aria-hidden="true" /> Sales: {item.display}</a>
+            ))}
             <a href="mailto:info@ezytek.in"><Mail size={14} aria-hidden="true" /> info@ezytek.in</a>
             <span><MapPin size={14} aria-hidden="true" /> Mon–Sat, 9 AM–6 PM IST</span>
           </div>
@@ -120,7 +122,7 @@ function SiteLayout() {
         aria-label="Scroll to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
         <ArrowUp size={18} aria-hidden="true" />
       </button>
-      <a className="site-fab site-fab-whatsapp" href={whatsappUrl('+919311313886', 'Hello Ezytek Clean, I would like to know more about your cleaning equipment.')}
+      <a className="site-fab site-fab-whatsapp" href={whatsappUrl(SALES_PHONES[0].whatsapp, 'Hello Ezytek Clean, I would like to know more about your cleaning equipment.')}
         target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" title="Chat on WhatsApp">
         <MessageCircle size={20} aria-hidden="true" />
       </a>
@@ -142,9 +144,8 @@ function RequireSession({ admin = false }) {
 }
 
 function SetupPage() {
-  const request = useRequest('/products/setup')
-  const number = request.data?.data?.whatsappNumber
-  const href = whatsappUrl(number, 'Hello, I would like to discuss a turnkey car-washing setup.')
+  useRequest('/products/setup')
+  const href = whatsappUrl(SALES_PHONES[0].whatsapp, 'Hello, I would like to discuss a turnkey car-washing setup.')
   return <section className="container account-page">
     <h1>Car-Washing Setup</h1>
     <div className="setup-panel">

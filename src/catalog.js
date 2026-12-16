@@ -11,7 +11,12 @@ export const PRODUCT_CATEGORIES = [
   'Accessories',
 ]
 
-export function whatsappUrl(phone = '9311313886', message = '') {
+export const SALES_PHONES = [
+  { href: '+919217175025', display: '+91-9217175025', whatsapp: '919217175025' },
+  { href: '+919217177088', display: '+91-9217177088', whatsapp: '919217177088' },
+]
+
+export function whatsappUrl(phone = SALES_PHONES[0].whatsapp, message = '') {
   const digits = String(phone).replace(/\D/g, '')
   const number = digits.length === 10 ? '91' + digits : digits
   return 'https://wa.me/' + number + (message ? '?text=' + encodeURIComponent(message) : '')
