@@ -1,0 +1,1260 @@
+import { useEffect, useRef, useState } from 'react'
+import { preload } from 'react-dom'
+import {
+  ArrowLeft, ArrowRight, Award, Building2, Car, CheckCircle2, ChevronLeft, ChevronRight,
+  Cpu, Factory, Headphones, Heart, Mail, MapPin, Package, PackageSearch, Pause, Phone,
+  Play, Quote, Search, Shield, ShieldCheck, SlidersHorizontal, Star, Train, Truck, Wrench,
+} from 'lucide-react'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { api, assetUrl } from './api'
+import { PRODUCT_CATEGORIES, whatsappUrl } from './catalog'
+import { useAuth, useToast } from './context'
+import { PrivacyPolicyPage } from './LegalPages'
+import { useRequest } from './useRequest'
+import './public.css'
+
+const placeholder = '/assets/placeholders/product-placeholder.svg'
+const productPath = (id) => '/product/' + encodeURIComponent(id)
+const quotePath = (id) => '/quote/' + encodeURIComponent(id)
+const catalogPath = (category) => '/catalog?category=' + encodeURIComponent(category)
+const adminProductPath = (id) => '/admin/product?id=' + encodeURIComponent(id)
+const automaticWasher = PRODUCT_CATEGORIES[0]
+const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const phonePattern = /^\+?[0-9\s()-]{7,20}$/
+
+function priced(product) {
+  return product.category !== automaticWasher && product.finalPrice != null &&
+    product.finalPrice !== '' && Number.isFinite(Number(product.finalPrice))
+}
+
+function priceFor(product) {
+  return priced(product) ? money.format(Number(product.finalPrice)) : 'Price on request'
+}
+
+function discountFor(product) {
+  return priced(product) && Number(product.discount) > 0 ? Number(product.discount) : 0
+}
+
+function RequestState({ request, label = 'Loading…' }) {
+  if (request.loading) return <p className="public-state" role="status"><span className="spinner" />{label}</p>
+  if (request.error) {
+    return <div className="public-state" role="alert">
+      <p>{request.error.message || 'Could not load this page.'}</p>
+      <button className="btn btn-secondary" onClick={request.retry}>Try again</button>
+    </div>
+  }
+  return null
+}
+
+function Empty({ title, children }) {
+  return <div className="public-state public-empty">
+    <PackageSearch aria-hidden="true" />
+    <h2>{title}</h2>
+    {children}
+  </div>
+}
+
+function WebProductImage({ source, alt, priority = false }) {
+  const [brokenSource, setBrokenSource] = useState(null)
+  const url = source ? assetUrl(source) : ''
+  return <img src={url && url !== brokenSource ? url : placeholder} alt={alt}
+    loading={priority ? 'eager' : 'lazy'} onError={() => { if (url && url !== brokenSource) setBrokenSource(url) }} />
+}
+
+function useShortlist({ list = false } = {}) {
+  const { user, status } = useAuth()
+  const toast = useToast()
+  const master = user?.role === 'Admin' && !user._id && !user.id
+  const key = master ? 'ezytek-web-saved-' + encodeURIComponent((user.email || '').trim().toLowerCase()) : null
+  const [local, setLocal] = useState({ key: null, ids: [] })
+  const [busy, setBusy] = useState(false)
+  const mutating = useRef(false)
+  const request = useRequest(user && !master ? '/user/card' : key && list ? '/products?category=All' : null)
+  useEffect(() => {
+    if (!key) return
+    try {
+      const ids = JSON.parse(localStorage.getItem(key) || '[]')
+      setLocal({ key, ids: Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [] })
+    } catch {
+      setLocal({ key, ids: [] })
+    }
+  }, [key])
+
+  const ids = local.key === key ? local.ids : []
+  const products = request.data?.data || []
+  const isSaved = (id) => master ? ids.includes(id) : products.some((product) => product._id === id)
+  const loading = status === 'loading' || request.loading || Boolean(key && local.key !== key)
+
+  async function toggle(product) {
+    const id = product._id
+    if (!user || loading || mutating.current) return
+    const saved = isSaved(id)
+    mutating.current = true
+    setBusy(true)
+    try {
+      if (master) {
+        const next = saved ? ids.filter((entry) => entry !== id) : [...ids, id]
+        localStorage.setItem(key, JSON.stringify(next))
+        setLocal({ key, ids: next })
+      } else {
+        const encoded = encodeURIComponent(id)
+        await api(saved ? '/user/cart/' + encoded : '/user/card/' + encoded, { method: saved ? 'DELETE' : 'POST' })
+        request.retry()
+      }
+      toast(saved ? 'Removed from your shortlist.' : 'Equipment saved to your shortlist.')
+    } catch (error) {
+      toast(error.message || 'Could not update saved equipment.', 'error')
+    } finally {
+      mutating.current = false
+      setBusy(false)
+    }
+  }
+
+  const savedProducts = master ? products.filter((product) => ids.includes(product._id)) : products
+  return { user, request, loading, busy, isSaved, toggle, products: savedProducts }
+}
+
+function SaveButton({ product, shortlist, detail = false }) {
+  const { pathname, search } = useLocation()
+  const saved = shortlist.isSaved(product._id)
+  const label = shortlist.request.error ? 'Retry loading shortlist' : (saved ? 'Remove from shortlist: ' : 'Save equipment: ') + product.productName
+  const content = <><Heart size={detail ? 17 : 15} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />{detail && (shortlist.request.error ? 'Retry shortlist' : saved ? 'Saved to shortlist' : 'Save equipment')}</>
+  const className = detail ? 'btn btn-secondary public-save-detail' : 'public-save-button'
+  if (!shortlist.user && !shortlist.loading) {
+    return <Link className={className} aria-label={label} title={label} to="/login" state={{ from: pathname + search }}>{content}</Link>
+  }
+  return <button type="button" className={className} aria-label={label} title={label} aria-pressed={saved}
+    disabled={shortlist.loading || shortlist.busy} onClick={() => shortlist.request.error ? shortlist.request.retry() : shortlist.toggle(product)}>{content}</button>
+}
+
+function ProductGrid({ products, shortlist, compact = false }) {
+  return <div className={compact ? 'public-products public-product-strip' : 'public-products'}>
+    {products.map((product, index) => {
+      const discount = discountFor(product)
+      return <article className="public-product" key={product._id} style={{ '--stagger': index }}>
+        <Link className="public-product-image" to={productPath(product._id)} tabIndex={-1} aria-hidden="true">
+          <WebProductImage source={product.main_image} alt="" />
+        </Link>
+        {discount > 0 && <span className="public-discount">{discount}% off</span>}
+        <SaveButton product={product} shortlist={shortlist} />
+        <div className="public-product-body">
+          {!compact && <span className="public-product-category">{product.category}</span>}
+          <h3 className="public-product-title">{product.productName}</h3>
+          <p className="public-price">{priceFor(product)}{discount > 0 && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+          <Link className="btn btn-primary public-card-cta" to={productPath(product._id)} aria-label={'View details for ' + product.productName}>
+            View details <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+      </article>
+    })}
+  </div>
+}
+
+const pageSize = 12
+
+export function CatalogPage() {
+  const [params, setParams] = useSearchParams()
+  const category = params.get('category') || 'All'
+  const query = params.get('search') || ''
+  const request = useRequest('/products?category=' + encodeURIComponent(category))
+  const shortlist = useShortlist()
+  const normalized = query.toLowerCase()
+  const matches = (request.data?.data || []).filter((product) => !normalized ||
+    [product.productName, product.category].some((value) => typeof value === 'string' && value.toLowerCase().includes(normalized)))
+  const pages = Math.max(1, Math.ceil(matches.length / pageSize))
+  const activePage = Math.min(pages, Math.max(1, Math.floor(Number(params.get('page')) || 1)))
+  const products = matches.slice((activePage - 1) * pageSize, activePage * pageSize)
+  const options = [...new Set(['All', ...PRODUCT_CATEGORIES, category])]
+
+  function update(nextCategory, nextQuery, page = 1) {
+    const next = {}
+    if (nextCategory !== 'All') next.category = nextCategory
+    if (nextQuery) next.search = nextQuery
+    if (page > 1) next.page = String(page)
+    setParams(next)
+  }
+
+  function submitSearch(event) {
+    event.preventDefault()
+    const search = new FormData(event.currentTarget).get('search').trim()
+    update(category, search)
+  }
+
+  return <section className="container public-page">
+    <header className="public-page-heading">
+      <h1>Equipment Catalog</h1>
+      <p>Cleaning equipment for car wash centres, workshops &amp; fleets.</p>
+    </header>
+    <div className="public-catalog-tools">
+      <form key={query} className="public-search-row" onSubmit={submitSearch}>
+        <label className="public-search">
+          <Search size={18} aria-hidden="true" />
+          <input type="search" name="search" aria-label="Search equipment" placeholder="Search machine, category…" maxLength={150} defaultValue={query} />
+        </label>
+        <button className="btn btn-primary">Search</button>
+      </form>
+      <div className="public-filters" role="group" aria-label="Product categories">
+        {options.map((name) => <button key={name} type="button" className="public-filter" aria-pressed={category === name}
+          onClick={() => update(name, query)}>{name === 'All' ? 'All equipment' : name}</button>)}
+      </div>
+      {!request.loading && !request.error && <div className="public-catalog-caption">
+        <p>{matches.length} {matches.length === 1 ? 'product' : 'products'}{category === 'All' ? '' : ' in ' + category}</p>
+        {(category !== 'All' || query) && <button className="public-text-button" onClick={() => setParams({})}>Clear filters</button>}
+      </div>}
+    </div>
+    <RequestState request={request} label="Loading equipment…" />
+    {!request.loading && !request.error && (products.length
+      ? <ProductGrid products={products} shortlist={shortlist} />
+      : <Empty title="No equipment found"><button className="btn btn-secondary" onClick={() => setParams({})}>Show all equipment</button></Empty>)}
+    {!request.loading && !request.error && pages > 1 && <nav className="public-pagination" aria-label="Catalog pages">
+      <button className="btn btn-secondary" disabled={activePage <= 1} onClick={() => update(category, query, activePage - 1)}><ArrowLeft size={16} aria-hidden="true" />Previous</button>
+      <span>Page {activePage} of {pages}</span>
+      <button className="btn btn-secondary" disabled={activePage >= pages} onClick={() => update(category, query, activePage + 1)}>Next<ArrowRight size={16} aria-hidden="true" /></button>
+    </nav>}
+  </section>
+}
+
+export function ProductPage() {
+  const { id } = useParams()
+  const request = useRequest('/products/' + encodeURIComponent(id))
+  const shortlist = useShortlist()
+  const [gallery, setGallery] = useState({ id: null, index: 0 })
+  const { product, relatedProducts = [] } = request.data?.data || {}
+  const related = relatedProducts.filter((item) => item._id !== product?._id).slice(0, 6)
+  const images = [...new Set([product?.main_image, ...(Array.isArray(product?.images) ? product.images : [])].filter(Boolean))]
+  const active = gallery.id === id ? gallery.index : 0
+  const technical = Array.isArray(product?.technical_specification) ? product.technical_specification : []
+  const discount = product ? discountFor(product) : 0
+  const isAdmin = shortlist.user?.role === 'Admin'
+  return <section className="container public-page">
+    <Link className="public-inline" to="/catalog"><ArrowLeft size={17} aria-hidden="true" /> Catalog</Link>
+    <RequestState request={request} label="Loading equipment details…" />
+    {product && !request.error && <div className="public-detail-sections">
+      <header className="public-detail-heading">
+        <Link className="public-category-pill" to={catalogPath(product.category)}>{product.category}</Link>
+        <h1>{product.productName}</h1>
+      </header>
+      <div className="public-product-detail">
+        <div className="public-detail-column">
+          <section className="public-detail-gallery" aria-labelledby="product-images-heading">
+            <h2 id="product-images-heading">Images</h2>
+            <div className="public-detail-image">
+              <WebProductImage key={active} source={images[active]} alt={product.productName} priority />
+              {discount > 0 && <span className="public-discount">Save {discount}%</span>}
+            </div>
+            {images.length > 1 && <div className="public-thumbnails" role="group" aria-label="Product images">{images.map((source, index) =>
+              <button type="button" key={source} aria-label={'View image ' + (index + 1)} aria-pressed={index === active} onClick={() => setGallery({ id, index })}>
+                <WebProductImage source={source} alt="" />
+              </button>)}</div>}
+          </section>
+          <section className="public-panel public-equipment-specs" aria-labelledby="product-specifications-heading">
+            <h2 id="product-specifications-heading">Equipment specifications</h2>
+            {product.specifications
+              ? <p className="public-description">{product.specifications}</p>
+              : <p className="public-muted">Equipment specifications are available on request.</p>}
+          </section>
+        </div>
+        <div className="public-detail-column">
+          <section className="public-product-summary" aria-labelledby="product-description-heading">
+            <div className="public-detail-description">
+              <h2 id="product-description-heading">Description</h2>
+              {product.description
+                ? <p className="public-description">{product.description}</p>
+                : <p className="public-muted">Description unavailable.</p>}
+            </div>
+            <div className="public-detail-purchase">
+              <p className="public-price">{priceFor(product)}{discount > 0 && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+              <p className="public-muted">{priced(product)
+                ? 'Taxes, delivery and installation are confirmed in your quotation.'
+                : 'Custom quotation tailored to your installation and operating requirements.'}</p>
+              <div className="public-actions">
+                <Link className="btn btn-primary" to={isAdmin ? adminProductPath(id) : quotePath(id)}>
+                  {isAdmin ? 'Update product' : 'Request a quotation'} <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+                <SaveButton product={product} shortlist={shortlist} detail />
+              </div>
+              <p className="public-assurance"><Shield size={17} aria-hidden="true" /> Equipment selection advice, installation guidance &amp; after-sales support.</p>
+            </div>
+          </section>
+          <section className="public-technical-details" aria-labelledby="product-technical-heading">
+            <h2 id="product-technical-heading">Technical details</h2>
+            {technical.length ? <dl className="public-specs">{technical.map(({ key, value }, index) =>
+              <div key={key + '-' + index}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+              : <p className="public-muted">Contact our engineering team for detailed technical parameters.</p>}
+          </section>
+        </div>
+      </div>
+      {related.length > 0 && <section className="public-section">
+        <SectionHeading title="Similar equipment" link="View category" to={catalogPath(product.category)} />
+        <ProductGrid products={related} shortlist={shortlist} compact />
+      </section>}
+    </div>}
+    {!request.loading && !request.error && !product && <Empty title="Product not found" />}
+  </section>
+}
+
+export function QuotePage() {
+  const { id } = useParams()
+  const { user, status } = useAuth()
+  const master = user?.role === 'Admin' && !user._id && !user.id
+  const request = useRequest(user && !master ? '/costomer/quote/' + encodeURIComponent(id) : null)
+  const product = request.data?.data
+  if (status === 'ready' && !user) return <Navigate replace to="/login" state={{ from: quotePath(id) }} />
+  return <section className="container public-page">
+    <Link className="public-inline" to={productPath(id)}><ArrowLeft size={17} aria-hidden="true" /> Back to product</Link>
+    <h1>Request a quotation</h1>
+    {master && <Empty title="Sign in with a customer account to request a quotation" />}
+    <RequestState request={{ ...request, loading: status === 'loading' || request.loading }} label="Preparing quotation form…" />
+    {product && <QuoteForm key={product._id} product={product} email={user?.email || ''} />}
+  </section>
+}
+
+function QuoteForm({ product, email }) {
+  const [quantity, setQuantity] = useState('1')
+  const [submitting, setSubmitting] = useState(false)
+  const [confirmation, setConfirmation] = useState(null)
+  const [error, setError] = useState('')
+  const submitLock = useRef(false)
+  const toast = useToast()
+  const count = Number(quantity)
+  const validQuantity = Number.isSafeInteger(count) && count >= 1 && count <= 100000
+  const price = priced(product)
+
+  async function submit(event) {
+    event.preventDefault()
+    if (submitLock.current) return
+    const values = new FormData(event.currentTarget)
+    const contact = {
+      productId: product._id,
+      quantity: count,
+      companyName: values.get('companyName').trim(),
+      email: values.get('email').trim().toLowerCase(),
+      phone: values.get('phone').trim(),
+      message: values.get('message').trim(),
+    }
+    if (!validQuantity || !emailPattern.test(contact.email) || !phonePattern.test(contact.phone)) {
+      setError('Enter a whole quantity between 1 and 100,000, a valid email address and a valid phone number.')
+      return
+    }
+    setError('')
+    submitLock.current = true
+    setSubmitting(true)
+    try {
+      const result = await api('/costomer/quote', { method: 'POST', body: contact })
+      setConfirmation({ id: result.data?._id || result.data?.quote?._id })
+      toast('Quotation request sent.')
+    } catch (failure) {
+      setError(failure.message || 'Could not send your request.')
+    } finally {
+      submitLock.current = false
+      setSubmitting(false)
+    }
+  }
+
+  if (confirmation) return <div className="public-panel public-form">
+    <h2>Your quotation request is in</h2>
+    <p>Our team will review your requirements and reach out using the contact details provided.</p>
+    {confirmation.id && <p>Reference EZ-{String(confirmation.id).slice(-6).toUpperCase()}</p>}
+    <Link className="btn btn-primary" to="/quotes">View my quotations</Link>
+  </div>
+
+  return <div className="public-quote-layout">
+    <aside className="public-panel public-quote-summary">
+      <div className="public-quote-product">
+        <WebProductImage source={product.main_image} alt="" />
+        <div><span className="public-product-category">{product.category}</span><h2>{product.productName}</h2></div>
+      </div>
+      <dl className="public-quote-amounts">
+        <div><dt>{price ? 'Unit price' : 'Price'}</dt><dd>{priceFor(product)}</dd></div>
+        <div><dt>Quantity</dt><dd>{quantity || '—'}</dd></div>
+        {price && <div className="public-quote-total"><dt>Estimated equipment total</dt>
+          <dd>{validQuantity ? money.format(Number(product.finalPrice) * count) : '—'}</dd></div>}
+      </dl>
+      <p className="public-muted">Taxes, delivery and installation are confirmed separately in your quotation.</p>
+    </aside>
+    <form className="public-panel public-form" onSubmit={submit}>
+      <div><h2>Your requirements</h2><p>Share your details so our engineering team can prepare your quotation.</p></div>
+      <label>Quantity<input name="quantity" type="number" min="1" max="100000" value={quantity} onChange={(event) => setQuantity(event.target.value)} required /></label>
+      <label>Company (optional)<input name="companyName" autoComplete="organization" maxLength={100} /></label>
+      <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={email} required /></label>
+      <label>Phone number<input name="phone" type="tel" autoComplete="tel" maxLength={20} placeholder="+91 98765 43210" required /></label>
+      <label>Site details &amp; requirements (optional)<textarea name="message" rows="4" maxLength={1000} /></label>
+      {error && <p className="public-form-error" role="alert">{error}</p>}
+      <button className="btn btn-primary" disabled={submitting}>{submitting ? 'Sending request…' : 'Send quotation request'} <ArrowRight size={16} aria-hidden="true" /></button>
+    </form>
+  </div>
+}
+
+export function SavedPage() {
+  const shortlist = useShortlist({ list: true })
+  return <section className="container public-page">
+    <header className="public-page-heading"><h1>Saved equipment</h1>
+      <p>{shortlist.user?.role === 'Admin' ? 'Your saved equipment.' : 'Your equipment shortlist, ready for quotation.'}</p>
+    </header>
+    <RequestState request={{ ...shortlist.request, loading: shortlist.loading }} label="Loading saved shortlist…" />
+    {!shortlist.loading && !shortlist.request.error && (!shortlist.user
+      ? <Empty title="Sign in to view saved equipment"><Link className="btn btn-primary" to="/login" state={{ from: '/saved' }}>Sign in</Link></Empty>
+      : shortlist.products.length ? <ProductGrid products={shortlist.products} shortlist={shortlist} />
+        : <Empty title="Your shortlist is empty"><p>Tap the heart icon on a machine to save it for easy comparison.</p>
+          <Link className="btn btn-primary" to="/catalog">Browse equipment</Link></Empty>)}
+  </section>
+}
+
+const slides = [
+  {
+    eyebrow: 'INDUSTRIAL CLEANING EXCELLENCE',
+    title: 'Advanced Cleaning Solutions for Every Industry',
+    description: 'Discover innovative cleaning equipment, automated washing systems and industrial machinery engineered for maximum efficiency, uptime, and performance.',
+    image: 'wash-systems.webp',
+    action: 'Explore Products',
+    secondaryLabel: 'Request a Quote',
+    secondaryTo: '/info?topic=contact',
+  },
+  {
+    eyebrow: 'PRECISION ENGINEERING',
+    title: 'Engineered for Performance, Built to Last',
+    description: 'From heavy-duty high pressure washers to fully robotic wash lines, our machinery is built to withstand rigorous industrial standards.',
+    image: 'wash-plant.webp',
+    action: 'View Washers',
+    category: 'High Pressure Washer',
+    secondaryLabel: 'Get a Demo',
+    secondaryTo: '/workproof',
+  },
+  {
+    eyebrow: 'OEM TRUSTED MANUFACTURER',
+    eyebrowBadge: true,
+    title: "Trusted by India's Leading Automotive & Govt Brands",
+    description: 'As a preferred OEM supply partner, we deliver turnkey industrial cleaning systems to top automotive giants and national institutions across India.',
+    image: 'industrial-system.webp',
+    action: 'Our Story',
+    actionTo: '/info?topic=about',
+    secondaryLabel: 'Partner With Us',
+    secondaryTo: '/info?topic=contact',
+  },
+]
+
+const trustHighlights = [
+  [Factory, 'Manufacturing Expertise', 'In-house R&D and precision production for quality-assured equipment.'],
+  [Wrench, 'Customised Solutions', 'Tailored industrial setups engineered to your site and operational requirements.'],
+  [Cpu, 'Advanced Technology', 'Modern automation, PLC integration and energy-efficient technology across our range.'],
+  [Headphones, 'Technical Support', 'Dedicated after-sales service, spare parts supply and technical assistance.'],
+]
+
+const industrySolutions = [
+  {
+    icon: Car,
+    title: 'Automotive Solutions',
+    category: automaticWasher,
+    items: [
+      'Car washing centres and authorised dealerships',
+      'Automobile service garages and body shops',
+      'Vehicle detailing studios and coating centres',
+      'Commercial fleet management operations',
+    ],
+  },
+  {
+    icon: Train,
+    title: 'Railway Solutions',
+    category: 'Heavy Vehicle Washing Plant',
+    items: [
+      'Automatic train exterior washing plants',
+      'Metro rail and EMU washing systems',
+      'Coach interior sanitisation equipment',
+      'Railway depot bogie wash stations',
+    ],
+  },
+  {
+    icon: Factory,
+    title: 'Industrial Solutions',
+    category: 'High Pressure Washer',
+    items: [
+      'Precision component & parts washing machines',
+      'Heavy factory floor cleaning & scrubbing',
+      'Industrial aqueous degreasing systems',
+      'Warehouse automated sweeping machinery',
+    ],
+  },
+  {
+    icon: Truck,
+    title: 'Transport Solutions',
+    category: 'Heavy Vehicle Washing Plant',
+    items: [
+      'Intercity bus and coach washing gantries',
+      'Heavy commercial vehicle cleaning systems',
+      'Truck chassis wash stations',
+      'Public municipal transport sanitation',
+    ],
+  },
+]
+
+const strengths = [
+  [Factory, 'Quality Manufacturing', 'Every machine is built with precision-engineered components, rigorous quality checks and durable materials for long-lasting performance.'],
+  [Cpu, 'Advanced Technology', 'PLC-controlled automation, variable frequency drives and smart telemetry bring modern operational technology to your floor.'],
+  [Wrench, 'Customised Engineering', 'Our design engineers build plants tailored to your physical floor space, utility limits and required cleaning cycles.'],
+  [Headphones, 'Professional Support', 'Responsive after-sales service, preventative maintenance programmes and readily available spare parts to eliminate downtime.'],
+  [Award, 'Industry Experience', 'Decades of verified experience serving the automotive, railway, defence and manufacturing sectors throughout India.'],
+  [ShieldCheck, 'Reliable Solutions', 'Our high-uptime installations deliver proven performance across diverse demanding environments from small workshops to mega plants.'],
+]
+
+const dealerRegions = [
+  {
+    name: 'North India',
+    centres: [
+      ['Punjab', 'Chandigarh'],
+      ['Uttarakhand', 'Dehradun'],
+      ['Uttar Pradesh', 'Lucknow'],
+      ['Jammu & Kashmir', 'Srinagar'],
+      ['Himachal Pradesh', 'Shimla'],
+      ['Haryana', 'Ambala'],
+    ],
+  },
+  {
+    name: 'East India',
+    centres: [
+      ['West Bengal', 'Kolkata'],
+      ['Bihar', 'Patna'],
+      ['Odisha', 'Bhubaneswar'],
+      ['Assam', 'Guwahati'],
+      ['Arunachal Pradesh', 'Itanagar'],
+      ['Chhattisgarh', 'Raipur'],
+    ],
+  },
+  {
+    name: 'South India',
+    centres: [
+      ['Karnataka', 'Bengaluru'],
+      ['Kerala', 'Thiruvananthapuram'],
+      ['Telangana', 'Hyderabad'],
+      ['Tamil Nadu', 'Chennai'],
+      ['Andhra Pradesh', 'Amaravati'],
+      ['Puducherry', 'Puducherry'],
+    ],
+  },
+  {
+    name: 'West India',
+    centres: [
+      ['Gujarat', 'Gandhinagar'],
+      ['Maharashtra', 'Mumbai'],
+      ['Rajasthan', 'Jaipur'],
+      ['Goa', 'Panaji'],
+      ['Madhya Pradesh', 'Bhopal'],
+      ['Daman & Diu', 'Daman'],
+    ],
+  },
+]
+
+const testimonials = [
+  {
+    quote: 'The automatic car wash plant has reduced our bay turnaround time by nearly half while keeping water consumption remarkably low.',
+    author: 'Rajesh Sharma',
+    role: 'Authorised Dealership Head, Delhi NCR',
+  },
+  {
+    quote: 'Robust high-pressure systems and reliable spare parts support. Our heavy fleet depot runs daily washes without unexpected downtime.',
+    author: 'Vikram Patel',
+    role: 'Fleet Operations Manager, Ahmedabad',
+  },
+  {
+    quote: 'From site layout planning to final commissioning, the Ezytek engineering team delivered exactly what our workshop needed.',
+    author: 'Suresh Nair',
+    role: 'Industrial Facility Director, Pune',
+  },
+]
+
+const featuredCategories = [
+  {
+    tag: 'CAR WASH SYSTEMS',
+    badge: 'AUTOMATED',
+    title: 'Automatic Car Washer',
+    description: 'Touch-free and brush washing systems engineered for high-throughput car wash centres and authorised dealerships.',
+    image: '/assets/categories/autometic_wash.webp',
+    category: automaticWasher,
+  },
+  {
+    tag: 'PRESSURE WASHERS',
+    badge: 'HEAVY DUTY',
+    title: 'High Pressure Washer',
+    description: 'Heavy-duty cold and hot water pressure washers engineered for continuous commercial and industrial cleaning.',
+    image: '/assets/categories/pressure_washer.webp',
+    category: 'High Pressure Washer',
+  },
+  {
+    tag: 'VACUUM & DRY CLEANERS',
+    badge: 'COMMERCIAL',
+    title: 'Dry & Vacuum Cleaner',
+    description: 'High-suction wet-and-dry vacuum systems and upholstery cleaners built for workshops and detailing bays.',
+    image: '/assets/categories/vaccum_cleaner.webp',
+    category: 'Dry Cleaner & Vacuum Cleaner',
+  },
+  {
+    tag: 'FLOOR & CHASSIS',
+    badge: 'CHASSIS WASH',
+    title: 'Underbody & Top Wash Cleaner',
+    description: 'High-efficiency chassis, wheel-arch and top wash systems built for service bays and detailing centres.',
+    image: '/assets/categories/floor_washing.webp',
+    category: 'Underbody & Top Wash Cleaner',
+  },
+  {
+    tag: 'PUMPS & GARAGE',
+    badge: 'CORE UNITS',
+    title: 'Plunger Pump & Garage Setup',
+    description: 'Precision triplex plunger pumps, core assemblies, and workshop equipment designed for long duty cycles.',
+    image: '/assets/categories/garage_equipment.webp',
+    category: 'Plunger Pump',
+  },
+  {
+    tag: 'INDUSTRIAL PLANTS',
+    badge: 'TURNKEY',
+    title: 'Heavy Vehicle Washing Plant',
+    description: 'Automated multi-stage washing gantries custom-tailored for buses, trucks, railways and fleet depots.',
+    image: '/assets/categories/industrial_plants.webp',
+    category: 'Heavy Vehicle Washing Plant',
+  },
+]
+
+const partners = [
+  ['Tata Motors', 'tata'], ['Suzuki', 'suzuki'], ['Skoda', 'skoda'], ['Rolls-Royce', 'rolls-royce'],
+  ['Nissan', 'nissan'], ['Mitsubishi', 'mitsubishi'], ['Land Rover', 'land-rover'], ['Volkswagen', 'volkswagen'],
+  ['Force Motors', 'force-motors'], ['Renault', 'renault'],
+]
+const government = [
+  ['Bharat Petroleum', 'BHARAT-PETROLEUM-1'], ['BHEL', 'BHEL'], ['Indian Navy', 'INDIAN-NAVY-1'],
+  ['Indian Oil', 'INDIAN-OIL-1'], ['Indian Railways', 'INDIAN-RAILWAYS'], ['GeM', 'GEM'],
+  ['HPCL', 'HP-1'], ['DAE', 'DAE'], ['HAL', 'HAL'], ['ISRO', 'ISRO-1'],
+  ['NTPC', 'NTPC-1'], ['BEML', 'BEML'], ['DRDO', 'DRDO-1'],
+  ['Indian Air Force', 'INDIAN-AIR-FORCE-1'], ['Indian Army', 'INDIAN-ARMY'],
+]
+const contact = {
+  phone: '+919311313886',
+  displayPhone: '+91 93113 13886',
+  email: 'info@ezytek.in',
+  hours: 'Mon–Sat, 9 AM–6 PM IST',
+}
+
+function useRevealRef() {
+  const ref = useRef(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    const rect = node.getBoundingClientRect()
+    if (rect.top < window.innerHeight * 0.95) {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.06, rootMargin: '0px 0px -24px 0px' },
+    )
+    observer.observe(node)
+    const fallback = window.setTimeout(() => setVisible(true), 1200)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(fallback)
+    }
+  }, [])
+
+  return [ref, visible]
+}
+
+function RevealSection({ as: Tag = 'section', className = '', children, ...props }) {
+  const [ref, visible] = useRevealRef()
+  return <Tag ref={ref} className={className + ' public-reveal'} data-visible={visible} {...props}>{children}</Tag>
+}
+
+const SLIDE_DURATION_MS = 3000
+
+function Hero() {
+  const [current, setCurrent] = useState({ index: 0, revision: 0, previous: null })
+  const [playing, setPlaying] = useState(true)
+  const [copyFocused, setCopyFocused] = useState(false)
+  const paused = !playing || copyFocused
+
+  useEffect(() => {
+    for (const slide of slides.slice(1)) {
+      preload('/assets/hero/' + slide.image, { as: 'image', fetchPriority: 'low' })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (paused) return undefined
+    const timer = window.setTimeout(() => {
+      setCurrent((prev) => ({
+        index: (prev.index + 1) % slides.length,
+        revision: prev.revision + 1,
+        previous: { index: prev.index, revision: prev.revision },
+      }))
+    }, SLIDE_DURATION_MS)
+    return () => window.clearTimeout(timer)
+  }, [current.revision, paused])
+
+  function showSlide(index) {
+    if (index !== current.index) {
+      setCurrent((prev) => ({
+        index,
+        revision: prev.revision + 1,
+        previous: { index: prev.index, revision: prev.revision },
+      }))
+    }
+  }
+
+  function go(step) {
+    showSlide((current.index + step + slides.length) % slides.length)
+  }
+
+  return <section className="public-hero" aria-label="Featured equipment" data-paused={paused}>
+    <div className="public-hero-media" aria-hidden="true">
+      {[current.previous, current].filter(Boolean).map(({ index, revision }) =>
+        <div className="public-hero-frame" key={revision} data-active={revision === current.revision}>
+          <img className="public-hero-image" src={'/assets/hero/' + slides[index].image} alt=""
+            fetchPriority={revision === 0 ? 'high' : undefined} />
+        </div>)}
+    </div>
+    <button type="button" className="public-hero-side-arrow public-hero-prev" aria-label="Previous slide" onClick={() => go(-1)}>
+      <ChevronLeft size={20} aria-hidden="true" />
+    </button>
+    <button type="button" className="public-hero-side-arrow public-hero-next" aria-label="Next slide" onClick={() => go(1)}>
+      <ChevronRight size={20} aria-hidden="true" />
+    </button>
+    <div className="container public-hero-content" onFocusCapture={() => setCopyFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setCopyFocused(false)
+      }}>
+      {slides.map((slide, index) =>
+        <div className="public-hero-copy" key={slide.image} data-active={index === current.index} inert={index !== current.index}>
+          <span className={slide.eyebrowBadge ? 'public-hero-badge' : 'public-hero-eyebrow'}>
+            {slide.eyebrow}
+          </span>
+          <h1>{slide.title}</h1>
+          <p>{slide.description}</p>
+          <div className="public-actions">
+            <Link className="btn btn-primary public-hero-cta" to={slide.actionTo || (slide.category ? catalogPath(slide.category) : '/catalog')}>
+              {slide.action} <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <Link className="btn public-hero-work" to={slide.secondaryTo || '/workproof'}>
+              {slide.secondaryLabel || 'See our work'}
+            </Link>
+          </div>
+        </div>)}
+    </div>
+    <div className="public-hero-bottom">
+      <div className="container public-hero-bottom-inner">
+        <div className="public-hero-bottom-spacer">
+          <button type="button" className="public-hero-pause" aria-label={playing ? 'Pause slideshow' : 'Resume slideshow'}
+            onClick={() => setPlaying((value) => !value)}>
+            {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+          </button>
+        </div>
+        <div className="public-slide-dots" role="group" aria-label="Choose a slide">
+          {slides.map(({ title }, index) => <button key={title} type="button" aria-label={'Show ' + title}
+            aria-pressed={current.index === index} onClick={() => showSlide(index)}>
+            <span className="public-slide-track" aria-hidden="true">
+              {current.index === index && <span className="public-slide-progress" key={current.revision} />}
+            </span>
+          </button>)}
+        </div>
+        <div className="public-hero-counter" aria-live="polite">
+          <strong>{String(current.index + 1).padStart(2, '0')}</strong>
+          <span>/ {String(slides.length).padStart(2, '0')}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+}
+
+function SectionHeading({ title, subtitle, link, to, badge, centered = false }) {
+  return <div className={centered ? 'public-section-heading is-centered' : 'public-section-heading'}>
+    <div>
+      {badge && <span className="public-section-badge">{badge}</span>}
+      <h2>{title}</h2>
+      {subtitle && <p>{subtitle}</p>}
+    </div>
+    {link && <Link className="public-inline" to={to}>{link} <ArrowRight size={16} aria-hidden="true" /></Link>}
+  </div>
+}
+
+function CategoryRow({ name, products, shortlist, groupIndex = 0 }) {
+  const stripRef = useRef(null)
+
+  function scrollStrip(direction) {
+    const node = stripRef.current
+    if (!node) return
+    node.scrollBy({ left: direction * Math.max(240, node.clientWidth * 0.72), behavior: 'smooth' })
+  }
+
+  return <section className="public-home-group" style={{ '--group-stagger': groupIndex }}>
+    <div className="public-group-header">
+      <div className="public-group-title">
+        <h3>{name}</h3>
+        <span className="public-count-pill">{products.length} {products.length === 1 ? 'item' : 'items'}</span>
+      </div>
+      <div className="public-group-controls">
+        <Link className="public-inline" to={catalogPath(name)}>View All <ArrowRight size={15} aria-hidden="true" /></Link>
+        <div className="public-group-arrows">
+          <button type="button" aria-label={'Scroll ' + name + ' left'} onClick={() => scrollStrip(-1)}>
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
+          <button type="button" aria-label={'Scroll ' + name + ' right'} onClick={() => scrollStrip(1)}>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+    <div ref={stripRef} className="public-products public-product-strip">
+      {products.slice(0, 8).map((product, index) => {
+        const discount = discountFor(product)
+        return <article className="public-product" key={product._id} style={{ '--stagger': index }}>
+          <Link className="public-product-image" to={productPath(product._id)} tabIndex={-1} aria-hidden="true">
+            <WebProductImage source={product.main_image} alt="" />
+          </Link>
+          {discount > 0 && <span className="public-discount">{discount}% OFF</span>}
+          <SaveButton product={product} shortlist={shortlist} />
+          <div className="public-product-body">
+            <h4 className="public-product-title">{product.productName}</h4>
+            <p className="public-price">{priceFor(product)}{discount > 0 && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+            <Link className="btn btn-primary public-card-cta" to={productPath(product._id)} aria-label={'View details for ' + product.productName}>
+              View Details
+            </Link>
+          </div>
+        </article>
+      })}
+    </div>
+  </section>
+}
+
+function LogoStrip({ badge, title, subtitle, directory, items, tricolour = false }) {
+  return <RevealSection className={'public-band public-logo-strip' + (tricolour ? ' is-govt' : '')} data-directory={directory}>
+    {tricolour && <div className="public-tricolour-bar" aria-hidden="true" />}
+    <div className="container">
+      <SectionHeading badge={badge} title={title} subtitle={subtitle} centered />
+    </div>
+    <div className="public-logo-viewport" role="region" aria-label={title}>
+      <div className="public-logo-track">
+        {[false, true].map((duplicate) => <ul className="public-logos" key={String(duplicate)}
+          aria-hidden={duplicate || undefined} aria-label={duplicate ? undefined : title}>
+          {items.map(([name, file]) => <li key={file}>
+            <img src={'/assets/' + directory + '/' + file + '.webp'} alt={duplicate ? '' : name} loading="eager" />
+            <span>{name}</span>
+          </li>)}
+        </ul>)}
+      </div>
+    </div>
+  </RevealSection>
+}
+
+function DealerNetworkSection() {
+  const [regionIndex, setRegionIndex] = useState(0)
+  const region = dealerRegions[regionIndex]
+
+  return <RevealSection className="public-band public-dealer-band">
+    <div className="container">
+      <SectionHeading
+        badge="NATIONWIDE PRESENCE"
+        title="Our Dealer Network"
+        subtitle="Connecting customers with sales, spares, and factory-trained technicians across all regions of India."
+        centered
+      />
+      <div className="public-dealer-tabs" role="tablist" aria-label="Dealer regions">
+        {dealerRegions.map((entry, index) => (
+          <button key={entry.name} type="button" role="tab" aria-selected={regionIndex === index}
+            className={regionIndex === index ? 'is-active' : ''} onClick={() => setRegionIndex(index)}>
+            {entry.name}
+          </button>
+        ))}
+      </div>
+      <div key={region.name} className="public-dealer-panel" role="tabpanel" aria-label={region.name}>
+        <div className="public-dealer-panel-head">
+          <span className="public-dealer-pin"><MapPin size={18} aria-hidden="true" /></span>
+          <div>
+            <h3>{region.name}</h3>
+            <p>{region.centres.length} regional dealer centres</p>
+          </div>
+        </div>
+        <div className="public-dealer-grid">
+          {region.centres.map(([state, city], index) => (
+            <div className="public-dealer-card" key={state} style={{ '--stagger': index }}>
+              <span className="public-dealer-dot"><MapPin size={14} aria-hidden="true" /></span>
+              <div>
+                <strong>{state}</strong>
+                <span>{city}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </RevealSection>
+}
+
+function ContactForm({ title = 'Start a conversation on WhatsApp' }) {
+  const [error, setError] = useState('')
+
+  function sendWhatsapp(event) {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    const name = values.get('name').trim()
+    const company = values.get('company').trim()
+    const message = values.get('message').trim()
+    if (!name || !message) {
+      setError('Please enter your name and equipment requirements.')
+      return
+    }
+    setError('')
+    const text = "Hello Ezytek Clean, I'm " + name + (company ? ' from ' + company : '') + '. ' + message
+    window.open(whatsappUrl(contact.phone, text), '_blank', 'noopener,noreferrer')
+  }
+
+  return <form className="public-panel public-form" onSubmit={sendWhatsapp}>
+    <h2>{title}</h2>
+    <label>Your name<input name="name" autoComplete="name" maxLength={50} required /></label>
+    <label>Company (optional)<input name="company" autoComplete="organization" maxLength={100} /></label>
+    <label>What equipment do you need?<textarea name="message" rows="3" maxLength={1000} required /></label>
+    {error && <p className="public-form-error" role="alert">{error}</p>}
+    <button className="btn btn-primary">Continue on WhatsApp <ArrowRight size={16} aria-hidden="true" /></button>
+  </form>
+}
+
+function ContactLinks() {
+  return <div className="public-contact-links">
+    <a className="public-inline" href={'tel:' + contact.phone}><Phone size={16} aria-hidden="true" /> {contact.displayPhone}</a>
+    <a className="public-inline" href={'mailto:' + contact.email}><Mail size={16} aria-hidden="true" /> {contact.email}</a>
+  </div>
+}
+
+export function HomePage() {
+  const request = useRequest('/')
+  const shortlist = useShortlist()
+  const names = request.data?.categories || []
+  const productGroups = request.data?.data || []
+  const groups = names.map((name, index) => ({
+    name,
+    products: Array.isArray(productGroups[index]) ? productGroups[index] : [],
+  })).filter(({ products }) => products.length > 0)
+
+  return <>
+    <Hero />
+    <RevealSection className="public-trust-band">
+      <div className="container public-trust-grid">
+        {trustHighlights.map(([Icon, title, description], index) => (
+          <div className="public-trust-card" key={title} style={{ '--stagger': index }}>
+            <span className="public-trust-icon"><Icon size={20} aria-hidden="true" /></span>
+            <div>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </RevealSection>
+
+    <RevealSection className="public-band public-catalogue-band">
+      <div className="container">
+        <SectionHeading
+          badge="OUR CATALOGUE"
+          title="Products by Category"
+          subtitle="Browse our complete range of industrial cleaning machinery, sourced directly from our product database."
+          centered
+        />
+        <Link className="public-search public-home-search" to="/catalog">
+          <Search size={18} aria-hidden="true" />
+          <span>Search pressure washers, car wash plants…</span>
+          <SlidersHorizontal size={16} aria-hidden="true" />
+        </Link>
+        <RequestState request={request} label="Loading equipment…" />
+        {groups.map(({ name, products }, index) => (
+          <CategoryRow key={name} name={name} products={products} shortlist={shortlist} groupIndex={index} />
+        ))}
+        {!request.loading && !request.error && !groups.length && (
+          <Empty title="Explore our full catalog">
+            <Link className="btn btn-primary" to="/catalog">Browse equipment</Link>
+          </Empty>
+        )}
+      </div>
+    </RevealSection>
+
+    <RevealSection className="public-band public-featured-band">
+      <div className="container">
+        <SectionHeading
+          badge="EQUIPMENT CATEGORIES"
+          title="Flagship Industrial Systems"
+          subtitle="Explore our core cleaning machinery categories, built for workshops, car-wash centres, and industrial fleets across India."
+          centered
+        />
+        <div className="public-featured-grid">
+          {featuredCategories.map((item, index) => (
+            <article className="public-featured-card" key={item.category} style={{ '--stagger': index }}>
+              <Link className="public-featured-media" to={catalogPath(item.category)} tabIndex={-1} aria-hidden="true">
+                <img src={item.image} alt="" loading="lazy" />
+                <span className="public-featured-badge">{item.badge}</span>
+              </Link>
+              <div className="public-featured-body">
+                <span className="public-featured-tag">{item.tag}</span>
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+                <div className="public-featured-actions">
+                  <Link className="btn btn-primary" to={catalogPath(item.category)}>
+                    Explore Category <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                  <Link className="btn btn-secondary" to="/info?topic=contact">
+                    Get Quote
+                  </Link>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="public-centered-cta">
+          <Link className="btn btn-secondary" to="/catalog">View All Products <ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+      </div>
+    </RevealSection>
+
+    <RevealSection className="public-band public-solutions-band">
+      <div className="container">
+        <SectionHeading
+          badge="INDUSTRY SOLUTIONS"
+          title="Engineered for Every Sector"
+          subtitle="Purpose-built cleaning and automated washing infrastructure for automotive, railway, factory, and fleet operations."
+          centered
+        />
+        <div className="public-solutions-grid">
+          {industrySolutions.map((solution, index) => {
+            const Icon = solution.icon
+            return (
+              <article className="public-solution-card" key={solution.title} style={{ '--stagger': index }}>
+                <div className="public-solution-head">
+                  <span className="public-solution-icon"><Icon size={22} aria-hidden="true" /></span>
+                  <h3>{solution.title}</h3>
+                </div>
+                <ul>
+                  {solution.items.map((bullet, bulletIndex) => (
+                    <li key={bullet} style={{ '--bullet-stagger': bulletIndex }}><CheckCircle2 size={15} aria-hidden="true" /><span>{bullet}</span></li>
+                  ))}
+                </ul>
+                <Link className="public-solution-link" to={catalogPath(solution.category)}>
+                  Explore Solutions <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </article>
+            )
+          })}
+        </div>
+      </div>
+    </RevealSection>
+
+    <RevealSection className="public-band public-strengths-band">
+      <div className="container">
+        <SectionHeading
+          badge="OUR STRENGTHS"
+          title="Why Choose Ezytek?"
+          subtitle="We combine robust engineering expertise with customer focus to deliver machinery that performs reliably day in, day out."
+          centered
+        />
+        <div className="public-strengths-grid">
+          {strengths.map(([Icon, title, description], index) => (
+            <article className="public-strength-card" key={title} style={{ '--stagger': index }}>
+              <span className="public-strength-icon"><Icon size={22} aria-hidden="true" /></span>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </RevealSection>
+
+    <LogoStrip
+      badge="OEM SUPPLY PARTNERS"
+      title="Trusted OEM Supply Partners"
+      subtitle="Building trusted engineering relationships with world-class automotive manufacturers."
+      directory="partners"
+      items={partners}
+    />
+
+    <LogoStrip
+      badge="SERVING THE NATION"
+      title="Government Supply"
+      subtitle="Supplying industrial cleaning equipment and machinery to premier national defence, aerospace, and public sector undertakings."
+      directory="govt"
+      items={government}
+      tricolour
+    />
+
+    <DealerNetworkSection />
+
+    <RevealSection className="public-band public-testimonials-band">
+      <div className="container">
+        <SectionHeading
+          badge="CLIENT FEEDBACK"
+          title="What Our Clients Say"
+          subtitle="Trusted performance backed by installations across dealerships, workshops, and industrial plants."
+          centered
+        />
+        <div className="public-testimonials-grid">
+          {testimonials.map((item, index) => (
+            <article className="public-testimonial-card" key={item.author} style={{ '--stagger': index }}>
+              <div className="public-testimonial-top">
+                <Quote size={20} aria-hidden="true" />
+                <div className="public-stars" aria-label="5 out of 5 stars">
+                  {[0, 1, 2, 3, 4].map((star) => <Star key={star} size={14} fill="currentColor" aria-hidden="true" />)}
+                </div>
+              </div>
+              <p>{item.quote}</p>
+              <footer>
+                <strong>{item.author}</strong>
+                <span>{item.role}</span>
+              </footer>
+            </article>
+          ))}
+        </div>
+      </div>
+    </RevealSection>
+
+    <RevealSection className="public-band public-contact-band">
+      <div className="container public-contact">
+        <div>
+          <SectionHeading title="Let’s find the right equipment." subtitle="Share what you need to clean, your site location and expected capacity." />
+          <ContactLinks />
+          <p className="public-muted">{contact.hours}</p>
+          <div className="public-contact-badges">
+            <span><Building2 size={15} aria-hidden="true" /> Pan-India Supply &amp; Service</span>
+            <span><Shield size={15} aria-hidden="true" /> Turnkey Installation Guidance</span>
+          </div>
+        </div>
+        <ContactForm />
+      </div>
+    </RevealSection>
+  </>
+}
+
+function youtubeId(value) {
+  if (typeof value !== 'string') return null
+  try {
+    const url = new URL(value.trim())
+    if (!['https:', 'http:'].includes(url.protocol)) return null
+    let id
+    if (url.hostname === 'youtu.be') id = url.pathname.split('/')[1]
+    if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'].includes(url.hostname)) {
+      id = url.searchParams.get('v') || /^\/(?:embed|shorts|live)\/([^/]+)/.exec(url.pathname)?.[1]
+    }
+    return /^[\w-]{11}$/.test(id || '') ? id : null
+  } catch {
+    return null
+  }
+}
+
+export function WorkProofPage() {
+  const request = useRequest('/workproof')
+  const videos = (request.data?.data || []).filter((video) => video.isActive !== false)
+    .map((video) => ({ ...video, youtubeId: youtubeId(video.youtubeUrl) })).filter((video) => video.youtubeId)
+  return <section className="container public-page">
+    <header className="public-page-heading"><h1>See our equipment at work</h1>
+      <p>Watch washing systems, pressure equipment demonstrations &amp; customer installations.</p>
+    </header>
+    <RequestState request={request} label="Loading work videos…" />
+    {!request.loading && !request.error && (videos.length ? <div className="public-videos">
+      {videos.map((video) => <article className="public-video" key={video._id}>
+        <a className="public-video-preview" href={'https://www.youtube.com/watch?v=' + video.youtubeId} target="_blank" rel="noopener noreferrer"
+          aria-label={'Watch ' + (video.title || 'video') + ' on YouTube'}>
+          <img src={'https://i.ytimg.com/vi/' + video.youtubeId + '/hqdefault.jpg'} alt="" loading="lazy" />
+          <span><Play aria-hidden="true" fill="currentColor" size={18} /></span>
+        </a>
+        <div className="public-video-copy"><h2>{video.title || 'Work proof video'}</h2>{video.description && <p>{video.description}</p>}</div>
+      </article>)}
+    </div> : <Empty title="Work videos are on their way">
+      <p>Our team can arrange a live or recorded equipment demonstration for your site.</p>
+      <Link className="btn btn-primary" to="/info?topic=contact">Contact our team</Link>
+    </Empty>)}
+  </section>
+}
+
+const policies = {
+  privacy: {
+    title: 'Privacy information',
+    sections: [
+      ['Information used by this website', 'Your name, email, city and sign-in details are used for your account. Quotation requests include the equipment, quantity, company, phone number and requirements you provide.'],
+      ['Account sessions', 'The website uses a session cookie to keep you signed in. You can end your session through Sign out.'],
+      ['External services', 'WhatsApp opens when you choose to message our team. Work demonstrations open on YouTube. Those services apply their own privacy terms.'],
+    ],
+  },
+  terms: {
+    title: 'Quotation terms',
+    sections: [
+      ['Requesting a quotation', 'Submitting a request shares your selected equipment and requirements with our engineering team.'],
+      ['Equipment prices', 'Listed equipment prices and estimated totals help you compare products. Final pricing, taxes, delivery, installation and commercial terms are confirmed in your official quote.'],
+      ['Custom equipment', 'Automatic car washers and products without a listed price require a tailored site quotation.'],
+    ],
+  },
+  shipping: {
+    title: 'Delivery information',
+    sections: [
+      ['Plan your delivery', 'Share your site location and site readiness details in your quotation request. Our team confirms transport, unloading and installation arrangements.'],
+      ['Charges and timing', 'Delivery charges and dispatch timelines depend on the machinery and destination city.'],
+      ['Order updates', 'Approved and completed quotation requests appear under My Orders in your account.'],
+    ],
+  },
+}
+const applications = [
+  ['Car-wash centres', automaticWasher],
+  ['Industrial cleaning', 'High Pressure Washer'],
+  ['Workshop cleaning', 'Dry Cleaner & Vacuum Cleaner'],
+  ['Fleet operations', 'Heavy Vehicle Washing Plant'],
+]
+
+export function InfoPage() {
+  const [params] = useSearchParams()
+  const topic = params.get('topic') || 'about'
+  if (topic === 'privacy') return <PrivacyPolicyPage />
+  const policy = Object.hasOwn(policies, topic) ? policies[topic] : null
+  if (topic === 'contact') {
+    return <section className="container public-page">
+      <h1>Contact Ezytek Clean</h1>
+      <div className="public-contact">
+        <div className="public-panel">
+          <SectionHeading title="Let’s find the right equipment." subtitle={'Equipment advice, quotations and technical support from our team (' + contact.hours + ').'} />
+          <ContactLinks />
+        </div>
+        <ContactForm />
+      </div>
+    </section>
+  }
+  if (policy) {
+    return <section className="container public-page">
+      <h1>{policy.title}</h1>
+      <div className="public-panel public-policy">
+        {policy.sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}
+        <Link className="btn btn-primary" to="/info?topic=contact">Contact our team</Link>
+      </div>
+    </section>
+  }
+  const industries = topic === 'industries'
+  return <section className="container public-page">
+    <h1>{industries ? 'Industries served' : 'About Ezytek Clean'}</h1>
+    <section className="public-feature">
+      <img src="/assets/hero/industrial-system.webp" alt="" />
+      <div className="public-feature-copy">
+        <SectionHeading
+          title={industries ? 'Equipment for your industry.' : 'The right machinery for your operation.'}
+          subtitle={industries
+            ? 'Compare equipment for car-wash centres, workshops, commercial cleaning and heavy vehicle fleet operations.'
+            : 'Ezytek Clean Pvt. Ltd. offers automatic car-washing systems, pressure washers, vacuum cleaners, plunger pumps and industrial washing plants.'}
+        />
+        <Link className="btn btn-primary" to="/catalog">Browse equipment <ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
+    </section>
+    <section className="public-panel public-section">
+      <h2>Applications</h2>
+      <div className="public-applications">{applications.map(([label, category]) => <Link className="public-inline" key={category} to={catalogPath(category)}>
+        <Package size={16} aria-hidden="true" />{label}<ArrowRight size={15} aria-hidden="true" />
+      </Link>)}</div>
+    </section>
+  </section>
+}

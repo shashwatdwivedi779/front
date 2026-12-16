@@ -1,0 +1,202 @@
+import { useEffect, useState } from 'react'
+import { ArrowUp, Heart, House, LayoutGrid, Mail, MapPin, MessageCircle, Phone, Search, UserRound } from 'lucide-react'
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { AdminComplaintDetail, AdminComplaints, AdminCustomers, AdminDashboard, AdminLayout, AdminProductEditor, AdminProducts, AdminQuotes, AdminWorkProof } from './AdminPages'
+import { AccountPage, ChangePasswordPage, ComplaintsPage, NewComplaintPage, QuotesPage } from './AccountPages'
+import { AuthPage } from './AuthPage'
+import { whatsappUrl } from './catalog'
+import { PrivacyPolicyPage, TermsConditionsPage } from './LegalPages'
+import { CatalogPage, HomePage, InfoPage, ProductPage, QuotePage, SavedPage, WorkProofPage } from './PublicPages'
+import { useAuth } from './context'
+import { Badge, Empty, Failure, Loading } from './shared'
+import { useRequest } from './useRequest'
+
+const tabs = [
+  ['/', 'Home', House],
+  ['/catalog', 'Equipment', LayoutGrid],
+  ['/saved', 'Saved', Heart],
+  ['/account', 'Account', UserRound],
+]
+
+function SiteLayout() {
+  const { pathname } = useLocation()
+  const { user } = useAuth()
+  const [showTop, setShowTop] = useState(false)
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 360)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  return <>
+    <a className="skip-link" href="#main-content">Skip to content</a>
+    <header className="site-header">
+      <div className="container site-header-inner">
+        <Link className="brand" to="/" aria-label="Ezytek Clean home">
+          <img src="/assets/brand/logo_op.webp" alt="" />
+          <span className="brand-text">
+            <strong>Ezytek</strong>
+            <small>Clean Pvt. Ltd.</small>
+          </span>
+        </Link>
+        <nav className="site-nav" aria-label="Main navigation">
+          {tabs.slice(0, 2).map(([path, label]) => <NavLink end={path === '/'} key={path} to={path}>{label}</NavLink>)}
+          <NavLink to="/workproof">Work Proof</NavLink>
+          <NavLink to="/info?topic=contact">Contact</NavLink>
+          <NavLink to="/privacy-policy">Privacy Policy</NavLink>
+        </nav>
+        <nav className="site-header-actions" aria-label="Account navigation">
+          <NavLink to="/saved"><Heart size={18} aria-hidden="true" /> Saved</NavLink>
+          {user ? <NavLink to="/account"><UserRound size={18} aria-hidden="true" /> Account</NavLink>
+            : <Link to="/login" className="btn btn-primary">Sign in</Link>}
+        </nav>
+        <div className="mobile-header-actions">
+          <Link className="icon-button" to="/catalog" aria-label="Search equipment"><Search size={20} aria-hidden="true" /></Link>
+          <Link className="mobile-account-link" to={user ? '/account' : '/login'}><UserRound size={15} aria-hidden="true" />{user ? 'Account' : 'Sign in'}</Link>
+        </div>
+      </div>
+    </header>
+    <main id="main-content"><Outlet /></main>
+    <footer className="site-footer">
+      <div className="container site-footer-grid">
+        <div className="site-footer-brand">
+          <Link className="site-footer-logo" to="/" aria-label="Ezytek Clean home">
+            <img src="/assets/brand/logo_op.webp" alt="Ezytek Clean" />
+          </Link>
+          <p>Industrial cleaning equipment, automated vehicle washing systems, and turnkey plants engineered for automotive, railway, and industrial operations across India.</p>
+          <div className="site-footer-contact">
+            <a href="tel:+919311313886"><Phone size={14} aria-hidden="true" /> +91 93113 13886</a>
+            <a href="mailto:info@ezytek.in"><Mail size={14} aria-hidden="true" /> info@ezytek.in</a>
+            <span><MapPin size={14} aria-hidden="true" /> Mon–Sat, 9 AM–6 PM IST</span>
+          </div>
+        </div>
+        <div className="site-footer-col">
+          <h3>Quick Links</h3>
+          <nav aria-label="Footer quick links">
+            <Link to="/">Home</Link>
+            <Link to="/catalog">Equipment Catalog</Link>
+            <Link to="/workproof">Work Proof</Link>
+            <Link to="/setup">Car-Washing Setup</Link>
+            <Link to="/info?topic=about">About Us</Link>
+            <Link to="/info?topic=industries">Industries Served</Link>
+          </nav>
+        </div>
+        <div className="site-footer-col">
+          <h3>Equipment</h3>
+          <nav aria-label="Footer equipment categories">
+            <Link to="/catalog?category=Automatic%20Car%20Washer">Automatic Car Washer</Link>
+            <Link to="/catalog?category=High%20Pressure%20Washer">High Pressure Washer</Link>
+            <Link to="/catalog?category=Dry%20Cleaner%20%26%20Vacuum%20Cleaner">Dry &amp; Vacuum Cleaner</Link>
+            <Link to="/catalog?category=Underbody%20%26%20Top%20Wash%20Cleaner">Underbody &amp; Top Wash</Link>
+            <Link to="/catalog?category=Heavy%20Vehicle%20Washing%20Plant">Heavy Vehicle Plants</Link>
+          </nav>
+        </div>
+        <div className="site-footer-col">
+          <h3>Support &amp; Policies</h3>
+          <nav aria-label="Footer support links">
+            <Link to="/info?topic=contact">Contact Us</Link>
+            <Link to="/info?topic=terms">Quotation Terms</Link>
+            <Link to="/info?topic=shipping">Delivery Information</Link>
+            <Link to="/privacy-policy">Privacy Policy</Link>
+            <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>
+          </nav>
+        </div>
+      </div>
+      <div className="site-footer-bottom">
+        <div className="container site-footer-bottom-inner">
+          <p>© {new Date().getFullYear()} Ezytek Clean Pvt. Ltd. All rights reserved.</p>
+          <span>Industrial Cleaning &amp; Automated Wash Systems</span>
+        </div>
+      </div>
+    </footer>
+    <div className="site-floating-actions" aria-label="Quick actions">
+      <button type="button" className={'site-fab site-fab-top' + (showTop ? ' is-visible' : '')}
+        aria-label="Scroll to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+        <ArrowUp size={18} aria-hidden="true" />
+      </button>
+      <a className="site-fab site-fab-whatsapp" href={whatsappUrl('+919311313886', 'Hello Ezytek Clean, I would like to know more about your cleaning equipment.')}
+        target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" title="Chat on WhatsApp">
+        <MessageCircle size={20} aria-hidden="true" />
+      </a>
+    </div>
+    <nav className="site-mobile-nav" aria-label="Main navigation">
+      {tabs.map(([path, label, Icon]) => <NavLink end={path === '/'} key={path} to={path}><Icon size={20} aria-hidden="true" /><span>{label}</span></NavLink>)}
+    </nav>
+  </>
+}
+
+function RequireSession({ admin = false }) {
+  const { user, status, error, retry } = useAuth()
+  const { pathname, search } = useLocation()
+  if (status === 'loading') return <Loading label="Checking session…" />
+  if (error) return <Failure error={error} retry={retry} />
+  if (!user) return <Navigate to="/login" state={{ from: pathname + search }} replace />
+  if (admin && user.role !== 'Admin') return <Navigate to="/account" replace />
+  return <Outlet />
+}
+
+function SetupPage() {
+  const request = useRequest('/products/setup')
+  const number = request.data?.data?.whatsappNumber
+  const href = whatsappUrl(number, 'Hello, I would like to discuss a turnkey car-washing setup.')
+  return <section className="container account-page">
+    <h1>Car-Washing Setup</h1>
+    <div className="setup-panel">
+      <img src="/assets/hero/wash-plant.webp" alt="" />
+      <div className="setup-body">
+        <Badge>Coming Soon</Badge>
+        <h2>Your car-wash business, planned together.</h2>
+        <p>Speak with our team about your site dimensions, bay layout and equipment requirements.</p>
+        <div className="text-links">
+          <a className="btn btn-primary" href={href} target="_blank" rel="noopener noreferrer">Discuss my setup</a>
+          <Link className="btn btn-secondary" to="/catalog?category=Automatic%20Car%20Washer">View automatic car washers</Link>
+        </div>
+      </div>
+    </div>
+  </section>
+}
+
+export default function App() {
+  return <Routes>
+    <Route element={<SiteLayout />}>
+      <Route index element={<HomePage />} />
+      <Route path="catalog" element={<CatalogPage />} />
+      <Route path="product/:id" element={<ProductPage />} />
+      <Route path="saved" element={<SavedPage />} />
+      <Route path="workproof" element={<WorkProofPage />} />
+      <Route path="info" element={<InfoPage />} />
+      <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
+      <Route path="terms-and-conditions" element={<TermsConditionsPage />} />
+      <Route path="setup" element={<SetupPage />} />
+      <Route path="login" element={<AuthPage />} />
+      <Route path="account" element={<AccountPage />} />
+      <Route element={<RequireSession />}>
+        <Route path="account/change-password" element={<ChangePasswordPage />} />
+        <Route path="quote/:id" element={<QuotePage />} />
+        <Route path="quotes" element={<QuotesPage />} />
+        <Route path="orders" element={<QuotesPage orders />} />
+        <Route path="complaints" element={<ComplaintsPage />} />
+        <Route path="complaints/new" element={<NewComplaintPage />} />
+      </Route>
+      <Route element={<RequireSession admin />}>
+        <Route path="admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="products" element={<AdminProducts />} />
+          <Route path="product" element={<AdminProductEditor />} />
+          <Route path="workproof" element={<AdminWorkProof />} />
+          <Route path="quotes" element={<AdminQuotes />} />
+          <Route path="customers" element={<AdminCustomers />} />
+          <Route path="complaints" element={<AdminComplaints />} />
+          <Route path="complaints/:id" element={<AdminComplaintDetail />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<div className="container account-page"><Empty text="This page could not be found."><Link to="/" className="btn btn-primary">Go to Home</Link></Empty></div>} />
+    </Route>
+  </Routes>
+}
