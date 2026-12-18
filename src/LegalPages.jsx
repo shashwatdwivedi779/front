@@ -6,7 +6,7 @@ import { breadcrumbSchema, useSeo } from './seo'
 const companyContact = {
   company: 'Ezytek Clean Pvt. Ltd.',
   address: '27, 28, 29/39, Amrit Steel Compound, South Side G.T. Road Industrial Area, Ghaziabad, Uttar Pradesh – 201001, India.',
-  email: 'info@ezytek.in',
+  email: 'info@ezytekclean.com',
   phones: SALES_PHONES,
   website: 'https://ezytekclean.com',
 }
