@@ -9,6 +9,9 @@ export const PRODUCT_CATEGORIES = [
   'Steam Cleaner',
   'ABC Setup',
   'Accessories',
+  'Sweeper & Scrubber',
+  'Consumable Items',
+  'Other',
 ]
 
 export const SALES_PHONES = [

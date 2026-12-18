@@ -23,7 +23,7 @@ export function organizationSchema() {
     image: DEFAULT_OG_IMAGE,
     foundingDate: '2012',
     description: 'Manufacturer and exporter of Automatic Car Wash Machines, Non-Contact Touchless Car Wash Equipment, High Pressure Water Compressors, Vacuum Cleaners, Plunger Pumps, and Heavy Vehicle Washing Plants.',
-    email: 'info@ezytek.in',
+    email: 'info@ezytekclean.com',
     telephone: '+91-9217175025',
     address: {
       '@type': 'PostalAddress',
@@ -190,6 +190,18 @@ const CATEGORY_SEO = {
   Accessories: {
     title: 'Car Wash Equipment Accessories, Nozzles & Spare Parts | Ezytek Clean',
     description: 'Genuine foam lances, hoses, high-pressure spray guns, nozzles, and replacement accessories for Ezytek Clean washing machines and plants.',
+  },
+  'Sweeper & Scrubber': {
+    title: 'Industrial Floor Sweeper & Scrubber Dryer Machines | Ezytek Clean',
+    description: 'Walk-behind and ride-on industrial Sweepers and Floor Scrubbers engineered for warehouses, factories, malls, and commercial facilities by Ezytek Clean.',
+  },
+  'Consumable Items': {
+    title: 'Car Wash Consumable Items, Cleaning Chemicals & Supplies | Ezytek Clean',
+    description: 'Professional car wash shampoos, snow foam, degreasers, microfiber cloths, and cleaning consumable items supplied by Ezytek Clean Pvt. Ltd.',
+  },
+  Other: {
+    title: 'Specialised Industrial Cleaning Equipment & Other Products | Ezytek Clean',
+    description: 'Explore specialised cleaning tools, workshop utilities, and additional industrial equipment from Ezytek Clean Pvt. Ltd.',
   },
 }
 

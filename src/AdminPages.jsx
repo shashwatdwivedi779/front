@@ -21,6 +21,7 @@ const navigation = [
 ]
 
 const priceOnRequest = 'Automatic Car Washer'
+const optionalTechSpecCategory = 'Consumable Items'
 const complaintStatuses = ['Pending', 'Under Review', 'In Progress', 'Resolved', 'Rejected']
 const imageTypes = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
@@ -206,7 +207,7 @@ function ProductCard({ product }) {
         <ProductImage src={product.main_image} loading="lazy" />
         {showDiscount && (
           <span className={'admin-product-discount' + (xmasOffer ? ' is-xmas-discount' : '')}>
-            {xmasOffer ? `🎄 ${discount}% Xmas off` : `${discount}% off`}
+            {xmasOffer ? `🎄 Up to ${discount}% Xmas off` : `${discount}% off`}
           </span>
         )}
       </div>
@@ -278,6 +279,11 @@ function ProductForm({ product }) {
   const [price, setPrice] = useState(String(product?.price ?? ''))
   const [discount, setDiscount] = useState(String(product?.discount ?? 0))
   const [specs, setSpecs] = useState(() => (product?.technical_specification ?? []).map((spec, id) => ({ ...spec, id })))
+  const [videos, setVideos] = useState(() => (product?.videos ?? []).map((vid, id) => ({
+    youtubeUrl: vid.youtubeUrl || '',
+    description: vid.description || '',
+    id,
+  })))
   const [mainFile, setMainFile] = useState(null)
   const [mainPreview, setMainPreview] = useState('')
   const [galleryFiles, setGalleryFiles] = useState([])
@@ -287,6 +293,7 @@ function ProductForm({ product }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const priced = category !== priceOnRequest
+  const isConsumable = category === optionalTechSpecCategory
   const finalPrice = priced ? finalPriceFor(product, price, discount) : null
 
   useEffect(() => {
@@ -343,6 +350,10 @@ function ProductForm({ product }) {
     setSpecs((items) => items.map((item) => item.id === id ? { ...item, [field]: value } : item))
   }
 
+  function editVideo(id, field, value) {
+    setVideos((items) => items.map((item) => item.id === id ? { ...item, [field]: value } : item))
+  }
+
   async function submit(event) {
     event.preventDefault()
     if (busy) return
@@ -350,7 +361,13 @@ function ProductForm({ product }) {
     const form = event.currentTarget
     const fields = new FormData(form)
     const body = new FormData()
-    const details = specs.map(({ key, value }) => ({ key: key.trim(), value: value.trim() }))
+    const rawDetails = specs.map(({ key, value }) => ({ key: key.trim(), value: value.trim() }))
+    const details = isConsumable
+      ? rawDetails.filter(({ key, value }) => key || value)
+      : rawDetails
+    const rawVideos = videos
+      .map(({ youtubeUrl, description }) => ({ youtubeUrl: youtubeUrl.trim(), description: description.trim() }))
+      .filter(({ youtubeUrl, description }) => youtubeUrl || description)
     const name = fields.get('productName').trim()
     const description = fields.get('description').trim()
     const specifications = fields.get('specifications').trim()
@@ -369,6 +386,10 @@ function ProductForm({ product }) {
       setError('Complete or remove each technical specification.')
       return
     }
+    if (rawVideos.length > 10 || rawVideos.some(({ youtubeUrl }) => !youtubeId(youtubeUrl))) {
+      setError('Enter a valid YouTube video URL for each product video (up to 10 videos) or remove incomplete rows.')
+      return
+    }
     if ((!main && !product?.main_image) || (!gallery.length && !product?.images?.length)) {
       setError('Choose a main image and at least one gallery image.')
       return
@@ -383,6 +404,7 @@ function ProductForm({ product }) {
     body.append('description', description)
     body.append('specifications', specifications)
     body.append('technical_specification', JSON.stringify(details))
+    body.append('videos', JSON.stringify(rawVideos))
     if (priced) {
       body.append('price', price.trim())
       body.append('discount', discount.trim() || '0')
@@ -420,15 +442,30 @@ function ProductForm({ product }) {
       <label className="form-field">Description<textarea name="description" rows="4" defaultValue={product?.description} minLength={10} maxLength={5000} required /></label>
       <label className="form-field">Specifications<textarea name="specifications" rows="3" defaultValue={product?.specifications} minLength={10} maxLength={5000} required /></label>
       <fieldset className="admin-specs">
-        <legend>Technical specifications</legend>
+        <legend>Technical specifications{isConsumable ? ' (optional for Consumable Items)' : ''}</legend>
+        {isConsumable && specs.length === 0 && (
+          <small className="muted">Not required for Consumable Items. You can leave this empty or add items if needed.</small>
+        )}
         {specs.map(({ id, key, value }, index) => (
           <div className="admin-spec-row" key={id}>
-            <label className="form-field">Specification {index + 1}<input value={key} maxLength={500} onChange={(event) => editSpec(id, 'key', event.target.value)} required /></label>
-            <label className="form-field">Value<input value={value} maxLength={5000} onChange={(event) => editSpec(id, 'value', event.target.value)} required /></label>
+            <label className="form-field">Specification {index + 1}<input value={key} maxLength={500} onChange={(event) => editSpec(id, 'key', event.target.value)} required={!isConsumable} /></label>
+            <label className="form-field">Value<input value={value} maxLength={5000} onChange={(event) => editSpec(id, 'value', event.target.value)} required={!isConsumable} /></label>
             <button className="btn btn-secondary" type="button" onClick={() => setSpecs((items) => items.filter((item) => item.id !== id))}>Remove</button>
           </div>
         ))}
         <button className="btn btn-secondary" type="button" disabled={specs.length >= 20} onClick={() => setSpecs((items) => [...items, { id: (items.at(-1)?.id ?? -1) + 1, key: '', value: '' }])}>Add specification</button>
+      </fieldset>
+      <fieldset className="admin-specs">
+        <legend>Product videos (optional)</legend>
+        <small className="muted">Add YouTube video links and a short description. These appear on the product page and in Work Proof.</small>
+        {videos.map(({ id, youtubeUrl, description }, index) => (
+          <div className="admin-spec-row" key={id}>
+            <label className="form-field">YouTube video link {index + 1}<input type="url" value={youtubeUrl} maxLength={500} placeholder="https://www.youtube.com/watch?v=..." onChange={(event) => editVideo(id, 'youtubeUrl', event.target.value)} required /></label>
+            <label className="form-field">Small description<input type="text" value={description} maxLength={500} placeholder="Short description of this video" onChange={(event) => editVideo(id, 'description', event.target.value)} /></label>
+            <button className="btn btn-secondary" type="button" onClick={() => setVideos((items) => items.filter((item) => item.id !== id))}>Remove</button>
+          </div>
+        ))}
+        <button className="btn btn-secondary" type="button" disabled={videos.length >= 10} onClick={() => setVideos((items) => [...items, { id: (items.at(-1)?.id ?? -1) + 1, youtubeUrl: '', description: '' }])}>Add video</button>
       </fieldset>
       <div className="admin-upload-sections">
         <section className="admin-upload-box" aria-labelledby="main-image-label">
@@ -564,7 +601,7 @@ export function AdminQuotes() {
       <Search label="Search quotations" value={search} change={setSearch} />
       <AdminData result={result}>
         {({ data = [] }) => {
-          const quotes = data.filter((quote) => matches(search, reference(quote._id), quote.productName, quote.companyName, quote.email))
+          const quotes = data.filter((quote) => matches(search, reference(quote._id), quote.productName, quote.name || quote.companyName, quote.email, quote.phone))
           if (!quotes.length) return <Empty>No quotation requests found.</Empty>
           return <div className="admin-records">{quotes.map((quote) => <QuoteCard quote={quote} key={quote._id} />)}</div>
         }}
@@ -617,7 +654,7 @@ function QuoteCard({ quote }) {
         <Badge status={saved.status} />
       </div>
       <dl className="admin-details">
-        {quote.companyName && <Detail label="Company">{quote.companyName}</Detail>}
+        {(quote.name || quote.companyName) && <Detail label="Name">{quote.name || quote.companyName}</Detail>}
         <Detail label="Email">{quote.email}</Detail>
         <Detail label="Phone">{quote.phone}</Detail>
         <Detail label="Quantity">{quote.quantity}</Detail>

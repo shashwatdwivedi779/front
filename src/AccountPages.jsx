@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowRight, BriefcaseBusiness, ChevronLeft, ChevronRight, ClipboardList, Heart, Info,
   LockKeyhole, LogOut, MessageSquare, PackageCheck, Phone, PlayCircle, Plus, Shield,
   Truck, UserRound, Wrench,
 } from 'lucide-react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from './api'
 import { PRODUCT_CATEGORIES, QUOTE_STATUSES, whatsappUrl } from './catalog'
 import { useAuth, useToast } from './context'
@@ -156,6 +156,7 @@ export function ChangePasswordPage() {
 function QuoteRecord({ quote }) {
   const reference = 'EZ-' + quote._id.slice(-6).toUpperCase()
   const product = typeof quote.product === 'object' ? quote.product : null
+  const customerName = quote.name || quote.companyName || ''
   const issue = new URLSearchParams({
     quotationId: quote._id,
     productName: quote.productName,
@@ -167,11 +168,12 @@ function QuoteRecord({ quote }) {
     <div className="record-top record-title"><h2>{quote.productName}</h2><strong>{money(quote.totalPrice)}</strong></div>
     {product?.category && <p className="muted">{product.category}</p>}
     <dl className="record-fields">
+      {customerName && <div><dt>Name</dt><dd>{customerName}</dd></div>}
       <div><dt>Qty</dt><dd>{quote.quantity}</dd></div><div><dt>Phone</dt><dd>{quote.phone}</dd></div><div><dt>Email</dt><dd>{quote.email}</dd></div>
     </dl>
     <details className="record-details">
       <summary>View request details</summary>
-      {quote.companyName && <p><strong>Company</strong> {quote.companyName}</p>}
+      {customerName && <p><strong>Name</strong> {customerName}</p>}
       <p><strong>Your requirements</strong> {quote.message || 'No additional requirements provided.'}</p>
       {quote.adminNotes && <p><strong>Team update</strong> {quote.adminNotes}</p>}
       <div className="text-links">
@@ -190,9 +192,24 @@ export function QuotesPage({ orders = false }) {
     canonical: orders ? '/orders' : '/quotes',
     noIndex: true,
   })
+  const location = useLocation()
   const [filter, setFilter] = useState('All')
   const request = useRequest(orders ? '/user/orders' : '/user/quotes')
-  const records = Array.isArray(request.data?.data) ? request.data.data : []
+  const { retry } = request
+
+  useEffect(() => {
+    function handlePageShow(event) {
+      if (event.persisted) retry()
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [retry])
+
+  const fetchedRecords = Array.isArray(request.data?.data) ? request.data.data : []
+  const recentQuote = !orders && location.state?.recentQuote?._id ? location.state.recentQuote : null
+  const records = recentQuote && !fetchedRecords.some((item) => item._id === recentQuote._id)
+    ? [recentQuote, ...fetchedRecords]
+    : fetchedRecords
   const quotes = orders ? records.filter(({ status }) => ['Approved', 'Completed'].includes(status))
     : records.filter(({ status }) => filter === 'All' || filter === status)
 
@@ -203,9 +220,9 @@ export function QuotesPage({ orders = false }) {
       {['All', ...QUOTE_STATUSES].map((status) => <button key={status} type="button" aria-pressed={filter === status}
         onClick={() => setFilter(status)}>{status}</button>)}
     </div>}
-    {request.loading && <Loading />}
-    {request.error && <Failure error={request.error} retry={request.retry} />}
-    {!request.loading && !request.error && (quotes.length === 0
+    {request.loading && records.length === 0 && <Loading />}
+    {request.error && records.length === 0 && <Failure error={request.error} retry={request.retry} />}
+    {(!request.loading || records.length > 0) && (!request.error || records.length > 0) && (quotes.length === 0
       ? <Empty text={orders ? 'No confirmed orders yet.' : 'No quotations here yet.'}><Link to="/catalog" className="btn btn-primary">Browse equipment</Link></Empty>
       : <div className="record-list">{quotes.map((quote) => <QuoteRecord key={quote._id} quote={quote} />)}</div>)}
   </section>

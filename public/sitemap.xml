@@ -60,6 +60,21 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://ezytekglobal.com/catalog?category=Sweeper%20%26%20Scrubber</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://ezytekglobal.com/catalog?category=Consumable%20Items</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://ezytekglobal.com/catalog?category=Other</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://ezytekglobal.com/workproof</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>

@@ -3,9 +3,9 @@ import { preload } from 'react-dom'
 import {
   ArrowLeft, ArrowRight, Award, Building2, Car, CheckCircle2, ChevronLeft, ChevronRight,
   Cpu, Factory, Headphones, Heart, Mail, MapPin, Package, PackageSearch, Pause, Phone,
-  Play, Quote, Search, Shield, ShieldCheck, SlidersHorizontal, Star, Train, Truck, Wrench,
+  Play, Quote, Search, Shield, ShieldCheck, SlidersHorizontal, Star, Train, Truck, Video, Wrench,
 } from 'lucide-react'
-import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, assetUrl } from './api'
 import { PRODUCT_CATEGORIES, SALES_PHONES, whatsappUrl } from './catalog'
 import {
@@ -152,7 +152,7 @@ function ProductGrid({ products, shortlist, compact = false }) {
         </Link>
         {discount > 0 && (
           <span className={'public-discount' + (xmasOffer ? ' is-xmas-discount' : '')}>
-            {xmasOffer ? `🎄 ${discount}% Xmas Off` : `${discount}% off`}
+            {xmasOffer ? `🎄 Up to ${discount}% Xmas Off` : `${discount}% off`}
           </span>
         )}
         <SaveButton product={product} shortlist={shortlist} />
@@ -258,7 +258,16 @@ export function ProductPage() {
   const related = relatedProducts.filter((item) => item._id !== product?._id).slice(0, 6)
   const images = [...new Set([product?.main_image, ...(Array.isArray(product?.images) ? product.images : [])].filter(Boolean))]
   const active = gallery.id === id ? gallery.index : 0
-  const technical = Array.isArray(product?.technical_specification) ? product.technical_specification : []
+  const technical = Array.isArray(product?.technical_specification)
+    ? product.technical_specification.filter((item) => item?.key && item?.value)
+    : []
+  const productVideos = (Array.isArray(product?.videos) ? product.videos : [])
+    .map((video, index) => ({
+      ...video,
+      youtubeId: youtubeId(video?.youtubeUrl),
+      key: `${video?.youtubeUrl || 'video'}-${index}`,
+    }))
+    .filter((video) => video.youtubeId)
   const discount = product ? discountFor(product) : 0
   const isAdmin = shortlist.user?.role === 'Admin'
   const canonicalProductUrl = productPath(id)
@@ -313,7 +322,7 @@ export function ProductPage() {
               <WebProductImage key={active} source={images[active]} alt={product.productName} priority />
               {discount > 0 && (
                 <span className={'public-discount' + (isChristmasAutoWasher(product) ? ' is-xmas-discount' : '')}>
-                  {isChristmasAutoWasher(product) ? `🎄 Save ${discount}% — Xmas Offer` : `Save ${discount}%`}
+                  {isChristmasAutoWasher(product) ? `🎄 Up to ${discount}% Off — Xmas Offer` : `Save ${discount}%`}
                 </span>
               )}
             </div>
@@ -322,12 +331,12 @@ export function ProductPage() {
                 <WebProductImage source={source} alt="" />
               </button>)}</div>}
           </section>
-          <section className="public-panel public-equipment-specs" aria-labelledby="product-specifications-heading">
+          {technical.length > 0 && <section className="public-panel public-equipment-specs" aria-labelledby="product-specifications-heading">
             <h2 id="product-specifications-heading">Equipment specifications</h2>
             {product.specifications
               ? <p className="public-description">{product.specifications}</p>
               : <p className="public-muted">Equipment specifications are available on request.</p>}
-          </section>
+          </section>}
         </div>
         <div className="public-detail-column">
           <section className="public-product-summary" aria-labelledby="product-description-heading">
@@ -352,14 +361,45 @@ export function ProductPage() {
               <p className="public-assurance"><Shield size={17} aria-hidden="true" /> Equipment selection advice, installation guidance &amp; after-sales support.</p>
             </div>
           </section>
-          <section className="public-technical-details" aria-labelledby="product-technical-heading">
-            <h2 id="product-technical-heading">Technical details</h2>
-            {technical.length ? <dl className="public-specs">{technical.map(({ key, value }, index) =>
-              <div key={key + '-' + index}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
-              : <p className="public-muted">Contact our engineering team for detailed technical parameters.</p>}
-          </section>
+          {technical.length > 0 ? (
+            <section className="public-technical-details" aria-labelledby="product-technical-heading">
+              <h2 id="product-technical-heading">Technical details</h2>
+              <dl className="public-specs">{technical.map(({ key, value }, index) =>
+                <div key={key + '-' + index}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+            </section>
+          ) : (
+            <section className="public-panel public-equipment-specs" aria-labelledby="product-specifications-heading">
+              <h2 id="product-specifications-heading">Equipment specifications</h2>
+              {product.specifications
+                ? <p className="public-description">{product.specifications}</p>
+                : <p className="public-muted">Equipment specifications are available on request.</p>}
+            </section>
+          )}
         </div>
       </div>
+      {productVideos.length > 0 && <section className="public-section" aria-labelledby="video-overview-heading">
+        <SectionHeading title="Video overview" />
+        <div className="public-video-overview-grid">
+          {productVideos.map((video, index) => (
+            <article className="public-panel public-video-overview-card" key={video.key}>
+              <div className="public-video-overview-head">
+                <span className="public-video-overview-icon" aria-hidden="true"><Video size={18} /></span>
+                <h3>{productVideos.length > 1 ? `${product.productName} (${index + 1})` : product.productName}</h3>
+              </div>
+              {video.description && <p className="public-video-overview-desc">{video.description}</p>}
+              <a
+                className="btn btn-secondary public-video-overview-btn"
+                href={'https://www.youtube.com/watch?v=' + video.youtubeId}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={'Watch ' + (video.description || product.productName) + ' video on YouTube'}
+              >
+                <Video size={16} aria-hidden="true" /> Watch video
+              </a>
+            </article>
+          ))}
+        </div>
+      </section>}
       {related.length > 0 && <section className="public-section">
         <SectionHeading title="Similar equipment" link="View category" to={catalogPath(product.category)} />
         <ProductGrid products={related} shortlist={shortlist} compact />
@@ -387,14 +427,14 @@ export function QuotePage() {
     <h1>Request a quotation</h1>
     {master && <Empty title="Sign in with a customer account to request a quotation" />}
     <RequestState request={{ ...request, loading: status === 'loading' || request.loading }} label="Preparing quotation form…" />
-    {product && <QuoteForm key={product._id} product={product} email={user?.email || ''} />}
+    {product && <QuoteForm key={product._id} product={product} email={user?.email || ''} userName={user?.userName || ''} />}
   </section>
 }
 
-function QuoteForm({ product, email }) {
+function QuoteForm({ product, email, userName }) {
+  const navigate = useNavigate()
   const [quantity, setQuantity] = useState('1')
   const [submitting, setSubmitting] = useState(false)
-  const [confirmation, setConfirmation] = useState(null)
   const [error, setError] = useState('')
   const submitLock = useRef(false)
   const toast = useToast()
@@ -406,39 +446,16 @@ function QuoteForm({ product, email }) {
     event.preventDefault()
     if (submitLock.current) return
     const values = new FormData(event.currentTarget)
-    const homeFaqs = [
-  {
-    question: 'What types of Automatic Car Wash Machines does Ezytek Clean manufacture?',
-    answer: 'Ezytek Clean Pvt. Ltd. manufactures Non-Contact (Touchless) Car Wash Machines using high-pressure water jets and foam systems, as well as Automatic Brush Car Wash Systems, Underbody & Top Wash Cleaners, and Heavy Vehicle Washing Plants for buses, trucks, and fleets.',
-  },
-  {
-    question: 'How does a Non-Contact / Touchless Car Wash Machine protect vehicle paint?',
-    answer: 'A touchless car wash machine cleans vehicles using calibrated foam application and high-pressure water jets without physical brushes touching the paint surface, helping car wash centres and dealerships deliver fast, consistent washes.',
-  },
-  {
-    question: 'Do you supply High Pressure Water Compressors and commercial pressure washers?',
-    answer: 'Yes. We supply heavy-duty High Pressure Washers, High Pressure Water Compressors, triplex Plunger Pumps, commercial Dry & Vacuum Cleaners, Steam Cleaners, and genuine spare accessories for workshops and industrial facilities.',
-  },
-  {
-    question: 'Does Ezytek Clean provide site layout guidance, installation, and after-sales support?',
-    answer: 'Yes. Our engineering team assists buyers from equipment selection and bay layout discussion through installation guidance, operator training, and after-sales spare parts support across India and international destinations.',
-  },
-  {
-    question: 'How can Indian and international buyers request a quotation?',
-    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact our sales team directly at +91-9217175025, +91-9217177088, or info@ezytek.in with your site location and required capacity.',
-  },
-]
-
-const contact = {
+    const contact = {
       productId: product._id,
       quantity: count,
-      companyName: values.get('companyName').trim(),
+      name: values.get('name').trim(),
       email: values.get('email').trim().toLowerCase(),
       phone: values.get('phone').trim(),
       message: values.get('message').trim(),
     }
-    if (!validQuantity || !emailPattern.test(contact.email) || !phonePattern.test(contact.phone)) {
-      setError('Enter a whole quantity between 1 and 100,000, a valid email address and a valid phone number.')
+    if (!contact.name || !validQuantity || !emailPattern.test(contact.email) || !phonePattern.test(contact.phone)) {
+      setError('Enter your name, a whole quantity between 1 and 100,000, a valid email address and a valid phone number.')
       return
     }
     setError('')
@@ -446,8 +463,31 @@ const contact = {
     setSubmitting(true)
     try {
       const result = await api('/costomer/quote', { method: 'POST', body: contact })
-      setConfirmation({ id: result.data?._id || result.data?.quote?._id })
-      toast('Quotation request sent.')
+      const created = result.data || {}
+      const refCode = created._id ? 'EZ-' + String(created._id).slice(-6).toUpperCase() : ''
+      const waText = [
+        'Hello Ezytek Clean, I have submitted a quotation request.',
+        refCode ? `Quotation Ref: ${refCode}` : '',
+        `Product: ${product.productName}`,
+        `Quantity: ${contact.quantity}`,
+        `Name: ${contact.name}`,
+        `Phone: ${contact.phone}`,
+        `Email: ${contact.email}`,
+        contact.message ? `Requirements: ${contact.message}` : '',
+      ].filter(Boolean).join('\n')
+      const waHref = whatsappUrl('919217175025', waText)
+
+      toast('Quotation request submitted. Opening WhatsApp…')
+      navigate('/quotes', {
+        replace: true,
+        state: {
+          recentQuote: { ...created, product },
+          whatsappHref: waHref,
+        },
+      })
+      window.setTimeout(() => {
+        window.location.assign(waHref)
+      }, 150)
     } catch (failure) {
       setError(failure.message || 'Could not send your request.')
     } finally {
@@ -455,13 +495,6 @@ const contact = {
       setSubmitting(false)
     }
   }
-
-  if (confirmation) return <div className="public-panel public-form">
-    <h2>Your quotation request is in</h2>
-    <p>Our team will review your requirements and reach out using the contact details provided.</p>
-    {confirmation.id && <p>Reference EZ-{String(confirmation.id).slice(-6).toUpperCase()}</p>}
-    <Link className="btn btn-primary" to="/quotes">View my quotations</Link>
-  </div>
 
   return <div className="public-quote-layout">
     <aside className="public-panel public-quote-summary">
@@ -481,7 +514,7 @@ const contact = {
     <form className="public-panel public-form" onSubmit={submit}>
       <div><h2>Your requirements</h2><p>Share your details so our engineering team can prepare your quotation.</p></div>
       <label>Quantity<input name="quantity" type="number" min="1" max="100000" value={quantity} onChange={(event) => setQuantity(event.target.value)} required /></label>
-      <label>Company (optional)<input name="companyName" autoComplete="organization" maxLength={100} /></label>
+      <label>Name<input name="name" autoComplete="name" maxLength={100} defaultValue={userName} required /></label>
       <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={email} required /></label>
       <label>Phone number<input name="phone" type="tel" autoComplete="tel" maxLength={20} placeholder="+91 98765 43210" required /></label>
       <label>Site details &amp; requirements (optional)<textarea name="message" rows="4" maxLength={1000} /></label>
@@ -542,6 +575,36 @@ const slides = [
     actionTo: '/info?topic=about',
     secondaryLabel: 'Partner With Us',
     secondaryTo: '/info?topic=contact',
+  },
+  {
+    eyebrow: 'COMPLETE WORKSHOP SOLUTIONS',
+    title: 'Turnkey ABC Setup for Modern Service Centres',
+    description: 'Equip your automotive workshop with our complete ABC Setup including Nitrogen Inflators, 3D Wheel Alignment, Wheel Balancers, Tyre Changers, and Air Compressors.',
+    image: 'Hero1.webp',
+    action: 'Explore ABC Setup',
+    category: 'ABC Setup',
+    secondaryLabel: 'Request a Quote',
+    secondaryTo: '/info?topic=contact',
+  },
+  {
+    eyebrow: 'INDUSTRIAL FLOOR CARE',
+    title: 'High-Efficiency Scrubber & Drier Machines',
+    description: 'From Single Disk Scrubbers to Walk-Behind and Ride-On Scrubber Driers, keep factories, malls, and warehouses spotless with minimal effort.',
+    image: 'Hero2.webp',
+    action: 'View Scrubbers',
+    category: 'Sweeper & Scrubber',
+    secondaryLabel: 'Request a Quote',
+    secondaryTo: '/info?topic=contact',
+  },
+  {
+    eyebrow: 'AUTOMATED WASH SYSTEMS',
+    title: 'Automatic Brush Car Wash Plant',
+    description: 'Complete 6-stage automated washing — Underbody Wash, Pre-Jet, Foam Spray, Brush Wash, Wax Spray, and Profile Dryer for high-volume wash bays.',
+    image: 'Hero3.webp',
+    action: 'View Car Washers',
+    category: 'Automatic Car Washer',
+    secondaryLabel: 'See Our Work',
+    secondaryTo: '/workproof',
   },
 ]
 
@@ -755,15 +818,15 @@ const homeFaqs = [
   },
   {
     question: 'How can Indian and international buyers request a quotation?',
-    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact our sales team directly at +91-9217175025, +91-9217177088, or info@ezytek.in with your site location and required capacity.',
+    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact our sales team directly at +91-9217175025, +91-9217177088, or info@ezytekclean.com with your site location and required capacity.',
   },
 ]
 
 const contact = {
   phone: SALES_PHONES[0].whatsapp,
   phones: SALES_PHONES,
-  email: 'info@ezytek.in',
-  hours: 'Mon–Sat, 9 AM–6 PM IST',
+  email: 'info@ezytekclean.com',
+  hours: 'Mon–Sat, 9 AM–9 PM IST',
 }
 
 function useRevealRef() {
@@ -958,7 +1021,7 @@ function CategoryRow({ name, products, shortlist, groupIndex = 0 }) {
           </Link>
           {discount > 0 && (
             <span className={'public-discount' + (xmasOffer ? ' is-xmas-discount' : '')}>
-              {xmasOffer ? `🎄 ${discount}% XMAS OFF` : `${discount}% OFF`}
+              {xmasOffer ? `🎄 UP TO ${discount}% XMAS OFF` : `${discount}% OFF`}
             </span>
           )}
           <SaveButton product={product} shortlist={shortlist} />
@@ -1152,7 +1215,7 @@ export function HomePage() {
               <Link className="public-featured-media" to={catalogPath(item.category)} tabIndex={-1} aria-hidden="true">
                 <img src={item.image} alt={`${item.title} by Ezytek Clean`} loading="lazy" decoding="async" />
                 <span className={'public-featured-badge' + (CHRISTMAS_THEME_ENABLED && item.category === automaticWasher ? ' is-xmas-discount' : '')}>
-                  {CHRISTMAS_THEME_ENABLED && item.category === automaticWasher ? `🎄 ${CHRISTMAS_AUTO_WASHER_DISCOUNT}% XMAS OFF` : item.badge}
+                  {CHRISTMAS_THEME_ENABLED && item.category === automaticWasher ? `🎄 UP TO ${CHRISTMAS_AUTO_WASHER_DISCOUNT}% XMAS OFF` : item.badge}
                 </span>
               </Link>
               <div className="public-featured-body">
@@ -1350,7 +1413,15 @@ export function WorkProofPage() {
           <img src={'https://i.ytimg.com/vi/' + video.youtubeId + '/hqdefault.jpg'} alt={video.title || 'Ezytek Clean equipment demonstration'} loading="lazy" decoding="async" />
           <span><Play aria-hidden="true" fill="currentColor" size={18} /></span>
         </a>
-        <div className="public-video-copy"><h2>{video.title || 'Work proof video'}</h2>{video.description && <p>{video.description}</p>}</div>
+        <div className="public-video-copy">
+          <h2>{video.title || 'Work proof video'}</h2>
+          {video.description && <p>{video.description}</p>}
+          {video.productId && (
+            <Link className="public-inline" to={productPath(video.productId)}>
+              View equipment <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </article>)}
     </div> : <Empty title="Work videos are on their way">
       <p>Our team can arrange a live or recorded equipment demonstration for your site.</p>
@@ -1363,7 +1434,7 @@ const policies = {
   privacy: {
     title: 'Privacy information',
     sections: [
-      ['Information used by this website', 'Your name, email, city and sign-in details are used for your account. Quotation requests include the equipment, quantity, company, phone number and requirements you provide.'],
+      ['Information used by this website', 'Your name, email, city and sign-in details are used for your account. Quotation requests include the equipment, quantity, name, phone number and requirements you provide.'],
       ['Account sessions', 'The website uses a session cookie to keep you signed in. You can end your session through Sign out.'],
       ['External services', 'WhatsApp opens when you choose to message our team. Work demonstrations open on YouTube. Those services apply their own privacy terms.'],
     ],
@@ -1405,7 +1476,7 @@ const infoSeoByTopic = {
   },
   contact: {
     title: 'Contact Ezytek Clean | Sales & Equipment Quotation Enquiries',
-    description: 'Contact Ezytek Clean Pvt. Ltd. sales at +91-9217175025, +91-9217177088, or info@ezytek.in for automatic car wash machine and industrial cleaning quotations.',
+    description: 'Contact Ezytek Clean Pvt. Ltd. sales at +91-9217175025, +91-9217177088, or info@ezytekclean.com for automatic car wash machine and industrial cleaning quotations.',
     label: 'Contact Us',
   },
   terms: {

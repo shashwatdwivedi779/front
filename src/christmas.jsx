@@ -158,7 +158,7 @@ export function ChristmasThemeController({ children }) {
               <Sparkles size={12} aria-hidden="true" /> Christmas Sale
             </span>
             <span>
-              <strong>Flat {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Festive Discount</strong> on all <strong>Automatic Car Washer</strong> systems!
+              <strong>Up to {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Festive Discount</strong> on all <strong>Automatic Car Washer</strong> systems!
             </span>
           </div>
           <div className="xmas-topbar-actions">
@@ -214,10 +214,10 @@ export function ChristmasOfferBanner() {
               <Gift size={14} aria-hidden="true" /> Season’s Special Industrial Offer
             </span>
             <h2>
-              Merry Christmas! Get <span>Flat {CHRISTMAS_AUTO_WASHER_DISCOUNT}% OFF</span> on Every Automatic Car Washer
+              Merry Christmas! Get <span>Up to {CHRISTMAS_AUTO_WASHER_DISCOUNT}% OFF</span> on Every Automatic Car Washer
             </h2>
             <p>
-              Upgrade your dealership, service centre, or car-wash bay this festive season. Request a quotation on any Touch-Free, Brush, or Robotic Automatic Car Washer and unlock an instant {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Christmas discount.
+              Upgrade your dealership, service centre, or car-wash bay this festive season. Request a quotation on any Touch-Free, Brush, or Robotic Automatic Car Washer and unlock up to {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Christmas discount.
             </p>
             <div className="xmas-spotlight-actions">
               <Link className="btn xmas-gold-btn" to={autoWasherCatalogUrl}>
@@ -229,7 +229,7 @@ export function ChristmasOfferBanner() {
             </div>
           </div>
           <div className="xmas-seal" aria-hidden="true">
-            <span className="xmas-seal-top">🎄 Festive Deal</span>
+            <span className="xmas-seal-top">🎄 Up to</span>
             <strong>{CHRISTMAS_AUTO_WASHER_DISCOUNT}%</strong>
             <span className="xmas-seal-sub">CHRISTMAS OFF</span>
           </div>
@@ -243,7 +243,7 @@ export function ChristmasCategoryPill({ category }) {
   if (!CHRISTMAS_THEME_ENABLED || category !== automaticWasherCategory) return null
   return (
     <span className="xmas-category-pill">
-      🎄 Flat {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Christmas Off
+      🎄 Up to {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Christmas Off
     </span>
   )
 }
@@ -252,7 +252,7 @@ export function ChristmasPriceNote({ product }) {
   if (!isChristmasAutoWasher(product)) return null
   return (
     <span className="xmas-price-note">
-      🎁 Flat {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Xmas Off on Quote
+      🎁 Up to {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Xmas Off on Quote
     </span>
   )
 }
@@ -265,9 +265,9 @@ export function ChristmasDetailCallout({ product }) {
         <Gift size={18} />
       </span>
       <div>
-        <strong>🎄 Christmas Special — Flat {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Festive Discount</strong>
+        <strong>🎄 Christmas Special — Up to {CHRISTMAS_AUTO_WASHER_DISCOUNT}% Festive Discount</strong>
         <span>
-          Request your official quotation during our Christmas campaign to receive {CHRISTMAS_AUTO_WASHER_DISCOUNT}% off on this Automatic Car Washer setup.
+          Request your official quotation during our Christmas campaign to receive up to {CHRISTMAS_AUTO_WASHER_DISCOUNT}% off on this Automatic Car Washer setup.
         </span>
       </div>
     </div>

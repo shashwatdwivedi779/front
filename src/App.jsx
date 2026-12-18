@@ -70,15 +70,15 @@ function SiteLayout() {
       <div className="container site-footer-grid">
         <div className="site-footer-brand">
           <Link className="site-footer-logo" to="/" aria-label="Ezytek Clean home">
-            <img src="/assets/brand/logo_op.webp" alt="Ezytek Clean" />
+            <img src="/basanti_ezytek.png" alt="Ezytek Clean" />
           </Link>
           <p>Industrial cleaning equipment, automated vehicle washing systems, and turnkey plants engineered for automotive, railway, and industrial operations across India.</p>
           <div className="site-footer-contact">
             {SALES_PHONES.map((item) => (
               <a key={item.href} href={'tel:' + item.href}><Phone size={14} aria-hidden="true" /> Sales: {item.display}</a>
             ))}
-            <a href="mailto:info@ezytek.in"><Mail size={14} aria-hidden="true" /> info@ezytek.in</a>
-            <span><MapPin size={14} aria-hidden="true" /> Mon–Sat, 9 AM–6 PM IST</span>
+            <a href="mailto:info@ezytekclean.com"><Mail size={14} aria-hidden="true" /> info@ezytekclean.com</a>
+            <span><MapPin size={14} aria-hidden="true" /> Mon–Sat, 9 AM–9 PM IST</span>
           </div>
         </div>
         <div className="site-footer-col">
