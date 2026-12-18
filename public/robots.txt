@@ -1,0 +1,14 @@
+# Ezytek Clean Pvt. Ltd. — https://ezytekglobal.com/
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /login
+Disallow: /saved
+Disallow: /quotes
+Disallow: /orders
+Disallow: /complaints
+Disallow: /quote/
+Disallow: /api/
+
+Sitemap: https://ezytekglobal.com/sitemap.xml

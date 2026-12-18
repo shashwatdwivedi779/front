@@ -1,6 +1,7 @@
 import { ArrowRight, FileText, Globe, Mail, MapPin, Phone, Shield } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { SALES_PHONES } from './catalog'
+import { breadcrumbSchema, useSeo } from './seo'
 
 const companyContact = {
   company: 'Ezytek Clean Pvt. Ltd.',
@@ -48,6 +49,12 @@ function LegalContactBlock({ intro }) {
 }
 
 export function PrivacyPolicyPage() {
+  useSeo({
+    title: 'Privacy Policy | Ezytek Clean Pvt. Ltd.',
+    description: 'Read the official Privacy Policy of Ezytek Clean Pvt. Ltd. explaining personal information collection, storage, protection, cookies, and user privacy rights.',
+    canonical: '/privacy-policy',
+    jsonLd: [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Privacy Policy', path: '/privacy-policy' }])],
+  })
   return (
     <section className="container public-page public-legal-page">
       <LegalHeader
@@ -156,6 +163,12 @@ export function PrivacyPolicyPage() {
 }
 
 export function TermsConditionsPage() {
+  useSeo({
+    title: 'Terms & Conditions | Ezytek Clean Pvt. Ltd.',
+    description: 'Review the official Website and Application Terms & Conditions of Ezytek Clean Pvt. Ltd., including acceptable use, quotations, intellectual property, and governing law.',
+    canonical: '/terms-and-conditions',
+    jsonLd: [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Terms & Conditions', path: '/terms-and-conditions' }])],
+  })
   return (
     <section className="container public-page public-legal-page">
       <LegalHeader

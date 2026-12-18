@@ -130,7 +130,7 @@
 .public-hero-copy[data-active='true'] :is(.public-hero-eyebrow, .public-hero-badge) {
   animation: hero-copy-enter 440ms cubic-bezier(.22, 1, .36, 1) 60ms both;
 }
-.public-hero-copy[data-active='true'] h1 {
+.public-hero-copy[data-active='true'] :is(h1, .public-hero-title) {
   animation: hero-copy-enter 520ms cubic-bezier(.22, 1, .36, 1) 140ms both;
 }
 .public-hero-copy[data-active='true'] > p {
@@ -168,11 +168,13 @@
   background: rgb(15 41 66 / 75%);
   backdrop-filter: blur(6px);
 }
-.public-hero h1 {
+.public-hero h1,
+.public-hero .public-hero-title {
   max-width: 640px;
   margin: 0;
   color: white;
   font-size: clamp(28px, 4.3vw, 50px);
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: -.035em;
 }
@@ -1692,6 +1694,61 @@
 .public-contact-band {
   background: linear-gradient(180deg, #eaf4ff 0%, #dcecff 100%);
   border-top: 1px solid #cde0f5;
+}
+.public-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: .84rem;
+}
+.public-breadcrumb a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.public-breadcrumb a:hover { text-decoration: underline; }
+.public-breadcrumb [aria-current='page'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.public-faq-band {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.public-faq-list {
+  display: grid;
+  gap: 10px;
+  max-width: 860px;
+  margin-inline: auto;
+}
+.public-faq-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  transition: border-color 180ms ease, box-shadow 200ms var(--ease-out);
+}
+.public-faq-item[open] {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(16 42 67 / 8%);
+}
+.public-faq-item summary {
+  padding: 14px 18px;
+  color: var(--navy);
+  font-family: Poppins, sans-serif;
+  font-size: .96rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.public-faq-item p {
+  margin: 0;
+  padding: 0 18px 16px;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.6;
 }
 .public-contact-badges {
   display: flex;

@@ -8,8 +8,19 @@ import {
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api, assetUrl } from './api'
 import { PRODUCT_CATEGORIES, SALES_PHONES, whatsappUrl } from './catalog'
+import {
+  applyChristmasDiscount,
+  CHRISTMAS_AUTO_WASHER_DISCOUNT,
+  CHRISTMAS_THEME_ENABLED,
+  ChristmasCategoryPill,
+  ChristmasDetailCallout,
+  ChristmasOfferBanner,
+  ChristmasPriceNote,
+  isChristmasAutoWasher,
+} from './christmas'
 import { useAuth, useToast } from './context'
 import { PrivacyPolicyPage } from './LegalPages'
+import { breadcrumbSchema, faqSchema, getCategorySeo, productSchema, useSeo } from './seo'
 import { useRequest } from './useRequest'
 import './public.css'
 
@@ -33,7 +44,8 @@ function priceFor(product) {
 }
 
 function discountFor(product) {
-  return priced(product) && Number(product.discount) > 0 ? Number(product.discount) : 0
+  const base = priced(product) && Number(product.discount) > 0 ? Number(product.discount) : 0
+  return applyChristmasDiscount(product, base)
 }
 
 function RequestState({ request, label = 'Loading…' }) {
@@ -59,7 +71,8 @@ function WebProductImage({ source, alt, priority = false }) {
   const [brokenSource, setBrokenSource] = useState(null)
   const url = source ? assetUrl(source) : ''
   return <img src={url && url !== brokenSource ? url : placeholder} alt={alt}
-    loading={priority ? 'eager' : 'lazy'} onError={() => { if (url && url !== brokenSource) setBrokenSource(url) }} />
+    loading={priority ? 'eager' : 'lazy'} decoding={priority ? 'sync' : 'async'}
+    onError={() => { if (url && url !== brokenSource) setBrokenSource(url) }} />
 }
 
 function useShortlist({ list = false } = {}) {
@@ -132,16 +145,22 @@ function ProductGrid({ products, shortlist, compact = false }) {
   return <div className={compact ? 'public-products public-product-strip' : 'public-products'}>
     {products.map((product, index) => {
       const discount = discountFor(product)
-      return <article className="public-product" key={product._id} style={{ '--stagger': index }}>
+      const xmasOffer = isChristmasAutoWasher(product)
+      return <article className={'public-product' + (xmasOffer ? ' is-xmas-offer' : '')} key={product._id} style={{ '--stagger': index }}>
         <Link className="public-product-image" to={productPath(product._id)} tabIndex={-1} aria-hidden="true">
           <WebProductImage source={product.main_image} alt="" />
         </Link>
-        {discount > 0 && <span className="public-discount">{discount}% off</span>}
+        {discount > 0 && (
+          <span className={'public-discount' + (xmasOffer ? ' is-xmas-discount' : '')}>
+            {xmasOffer ? `🎄 ${discount}% Xmas Off` : `${discount}% off`}
+          </span>
+        )}
         <SaveButton product={product} shortlist={shortlist} />
         <div className="public-product-body">
           {!compact && <span className="public-product-category">{product.category}</span>}
           <h3 className="public-product-title">{product.productName}</h3>
-          <p className="public-price">{priceFor(product)}{discount > 0 && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+          <p className="public-price">{priceFor(product)}{discount > 0 && !xmasOffer && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+          <ChristmasPriceNote product={product} />
           <Link className="btn btn-primary public-card-cta" to={productPath(product._id)} aria-label={'View details for ' + product.productName}>
             View details <ArrowRight size={14} aria-hidden="true" />
           </Link>
@@ -166,6 +185,20 @@ export function CatalogPage() {
   const activePage = Math.min(pages, Math.max(1, Math.floor(Number(params.get('page')) || 1)))
   const products = matches.slice((activePage - 1) * pageSize, activePage * pageSize)
   const options = [...new Set(['All', ...PRODUCT_CATEGORIES, category])]
+  const seoMeta = getCategorySeo(category === 'All' ? null : category)
+  const canonicalUrl = category === 'All' ? '/catalog' : catalogPath(category)
+
+  useSeo({
+    title: seoMeta.title,
+    description: seoMeta.description,
+    canonical: canonicalUrl,
+    noIndex: Boolean(query) || activePage > 1,
+    jsonLd: breadcrumbSchema(
+      category === 'All'
+        ? [{ name: 'Home', path: '/' }, { name: 'Equipment Catalog', path: '/catalog' }]
+        : [{ name: 'Home', path: '/' }, { name: 'Equipment Catalog', path: '/catalog' }, { name: category, path: canonicalUrl }],
+    ),
+  })
 
   function update(nextCategory, nextQuery, page = 1) {
     const next = {}
@@ -183,8 +216,8 @@ export function CatalogPage() {
 
   return <section className="container public-page">
     <header className="public-page-heading">
-      <h1>Equipment Catalog</h1>
-      <p>Cleaning equipment for car wash centres, workshops &amp; fleets.</p>
+      <h1>{category === 'All' ? 'Industrial Cleaning & Car Wash Equipment Catalog' : category}</h1>
+      <p>{seoMeta.description}</p>
     </header>
     <div className="public-catalog-tools">
       <form key={query} className="public-search-row" onSubmit={submitSearch}>
@@ -202,6 +235,7 @@ export function CatalogPage() {
         <p>{matches.length} {matches.length === 1 ? 'product' : 'products'}{category === 'All' ? '' : ' in ' + category}</p>
         {(category !== 'All' || query) && <button className="public-text-button" onClick={() => setParams({})}>Clear filters</button>}
       </div>}
+      {category === automaticWasher && <ChristmasDetailCallout product={{ category: automaticWasher }} />}
     </div>
     <RequestState request={request} label="Loading equipment…" />
     {!request.loading && !request.error && (products.length
@@ -227,8 +261,44 @@ export function ProductPage() {
   const technical = Array.isArray(product?.technical_specification) ? product.technical_specification : []
   const discount = product ? discountFor(product) : 0
   const isAdmin = shortlist.user?.role === 'Admin'
+  const canonicalProductUrl = productPath(id)
+  const primaryImageUrl = images[0] ? assetUrl(images[0]) : undefined
+  const productDescription = product
+    ? `${product.productName} (${product.category}) by Ezytek Clean Pvt. Ltd. ${(product.description || product.specifications || '').replace(/\s+/g, ' ').trim()}`.slice(0, 160)
+    : 'View industrial cleaning machine specifications and request a quotation from Ezytek Clean Pvt. Ltd.'
+
+  useSeo({
+    title: product ? `${product.productName} | ${product.category} | Ezytek Clean` : 'Equipment Details | Ezytek Clean',
+    description: productDescription,
+    canonical: canonicalProductUrl,
+    type: 'product',
+    image: primaryImageUrl,
+    imageAlt: product ? `${product.productName} — ${product.category} by Ezytek Clean` : 'Ezytek Clean equipment',
+    jsonLd: product
+      ? [
+          productSchema(product, canonicalProductUrl, primaryImageUrl),
+          breadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Equipment Catalog', path: '/catalog' },
+            { name: product.category, path: catalogPath(product.category) },
+            { name: product.productName, path: canonicalProductUrl },
+          ]),
+        ]
+      : [],
+  })
+
   return <section className="container public-page">
-    <Link className="public-inline" to="/catalog"><ArrowLeft size={17} aria-hidden="true" /> Catalog</Link>
+    <nav className="public-breadcrumb" aria-label="Breadcrumb">
+      <Link to="/">Home</Link>
+      <span aria-hidden="true">/</span>
+      <Link to="/catalog">Catalog</Link>
+      {product && <>
+        <span aria-hidden="true">/</span>
+        <Link to={catalogPath(product.category)}>{product.category}</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{product.productName}</span>
+      </>}
+    </nav>
     <RequestState request={request} label="Loading equipment details…" />
     {product && !request.error && <div className="public-detail-sections">
       <header className="public-detail-heading">
@@ -241,7 +311,11 @@ export function ProductPage() {
             <h2 id="product-images-heading">Images</h2>
             <div className="public-detail-image">
               <WebProductImage key={active} source={images[active]} alt={product.productName} priority />
-              {discount > 0 && <span className="public-discount">Save {discount}%</span>}
+              {discount > 0 && (
+                <span className={'public-discount' + (isChristmasAutoWasher(product) ? ' is-xmas-discount' : '')}>
+                  {isChristmasAutoWasher(product) ? `🎄 Save ${discount}% — Xmas Offer` : `Save ${discount}%`}
+                </span>
+              )}
             </div>
             {images.length > 1 && <div className="public-thumbnails" role="group" aria-label="Product images">{images.map((source, index) =>
               <button type="button" key={source} aria-label={'View image ' + (index + 1)} aria-pressed={index === active} onClick={() => setGallery({ id, index })}>
@@ -264,7 +338,8 @@ export function ProductPage() {
                 : <p className="public-muted">Description unavailable.</p>}
             </div>
             <div className="public-detail-purchase">
-              <p className="public-price">{priceFor(product)}{discount > 0 && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+              <p className="public-price">{priceFor(product)}{discount > 0 && !isChristmasAutoWasher(product) && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+              <ChristmasDetailCallout product={product} />
               <p className="public-muted">{priced(product)
                 ? 'Taxes, delivery and installation are confirmed in your quotation.'
                 : 'Custom quotation tailored to your installation and operating requirements.'}</p>
@@ -297,6 +372,12 @@ export function ProductPage() {
 export function QuotePage() {
   const { id } = useParams()
   const { user, status } = useAuth()
+  useSeo({
+    title: 'Request a Quotation | Ezytek Clean',
+    description: 'Submit your equipment quantity and site details to receive an official quotation from Ezytek Clean Pvt. Ltd.',
+    canonical: quotePath(id),
+    noIndex: true,
+  })
   const master = user?.role === 'Admin' && !user._id && !user.id
   const request = useRequest(user && !master ? '/costomer/quote/' + encodeURIComponent(id) : null)
   const product = request.data?.data
@@ -325,7 +406,30 @@ function QuoteForm({ product, email }) {
     event.preventDefault()
     if (submitLock.current) return
     const values = new FormData(event.currentTarget)
-    const contact = {
+    const homeFaqs = [
+  {
+    question: 'What types of Automatic Car Wash Machines does Ezytek Clean manufacture?',
+    answer: 'Ezytek Clean Pvt. Ltd. manufactures Non-Contact (Touchless) Car Wash Machines using high-pressure water jets and foam systems, as well as Automatic Brush Car Wash Systems, Underbody & Top Wash Cleaners, and Heavy Vehicle Washing Plants for buses, trucks, and fleets.',
+  },
+  {
+    question: 'How does a Non-Contact / Touchless Car Wash Machine protect vehicle paint?',
+    answer: 'A touchless car wash machine cleans vehicles using calibrated foam application and high-pressure water jets without physical brushes touching the paint surface, helping car wash centres and dealerships deliver fast, consistent washes.',
+  },
+  {
+    question: 'Do you supply High Pressure Water Compressors and commercial pressure washers?',
+    answer: 'Yes. We supply heavy-duty High Pressure Washers, High Pressure Water Compressors, triplex Plunger Pumps, commercial Dry & Vacuum Cleaners, Steam Cleaners, and genuine spare accessories for workshops and industrial facilities.',
+  },
+  {
+    question: 'Does Ezytek Clean provide site layout guidance, installation, and after-sales support?',
+    answer: 'Yes. Our engineering team assists buyers from equipment selection and bay layout discussion through installation guidance, operator training, and after-sales spare parts support across India and international destinations.',
+  },
+  {
+    question: 'How can Indian and international buyers request a quotation?',
+    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact our sales team directly at +91-9217175025, +91-9217177088, or info@ezytek.in with your site location and required capacity.',
+  },
+]
+
+const contact = {
       productId: product._id,
       quantity: count,
       companyName: values.get('companyName').trim(),
@@ -371,6 +475,7 @@ function QuoteForm({ product, email }) {
         {price && <div className="public-quote-total"><dt>Estimated equipment total</dt>
           <dd>{validQuantity ? money.format(Number(product.finalPrice) * count) : '—'}</dd></div>}
       </dl>
+      <ChristmasDetailCallout product={product} />
       <p className="public-muted">Taxes, delivery and installation are confirmed separately in your quotation.</p>
     </aside>
     <form className="public-panel public-form" onSubmit={submit}>
@@ -388,6 +493,12 @@ function QuoteForm({ product, email }) {
 
 export function SavedPage() {
   const shortlist = useShortlist({ list: true })
+  useSeo({
+    title: 'Saved Equipment Shortlist | Ezytek Clean',
+    description: 'Review your saved cleaning equipment shortlist on Ezytek Clean.',
+    canonical: '/saved',
+    noIndex: true,
+  })
   return <section className="container public-page">
     <header className="public-page-heading"><h1>Saved equipment</h1>
       <p>{shortlist.user?.role === 'Admin' ? 'Your saved equipment.' : 'Your equipment shortlist, ready for quotation.'}</p>
@@ -625,6 +736,29 @@ const government = [
   ['NTPC', 'NTPC-1'], ['BEML', 'BEML'], ['DRDO', 'DRDO-1'],
   ['Indian Air Force', 'INDIAN-AIR-FORCE-1'], ['Indian Army', 'INDIAN-ARMY'],
 ]
+const homeFaqs = [
+  {
+    question: 'What types of Automatic Car Wash Machines does Ezytek Clean manufacture?',
+    answer: 'Ezytek Clean Pvt. Ltd. manufactures Non-Contact (Touchless) Car Wash Machines using high-pressure water jets and foam systems, as well as Automatic Brush Car Wash Systems, Underbody & Top Wash Cleaners, and Heavy Vehicle Washing Plants for buses, trucks, and fleets.',
+  },
+  {
+    question: 'How does a Non-Contact / Touchless Car Wash Machine protect vehicle paint?',
+    answer: 'A touchless car wash machine cleans vehicles using calibrated foam application and high-pressure water jets without physical brushes touching the paint surface, helping car wash centres and dealerships deliver fast, consistent washes.',
+  },
+  {
+    question: 'Do you supply High Pressure Water Compressors and commercial pressure washers?',
+    answer: 'Yes. We supply heavy-duty High Pressure Washers, High Pressure Water Compressors, triplex Plunger Pumps, commercial Dry & Vacuum Cleaners, Steam Cleaners, and genuine spare accessories for workshops and industrial facilities.',
+  },
+  {
+    question: 'Does Ezytek Clean provide site layout guidance, installation, and after-sales support?',
+    answer: 'Yes. Our engineering team assists buyers from equipment selection and bay layout discussion through installation guidance, operator training, and after-sales spare parts support across India and international destinations.',
+  },
+  {
+    question: 'How can Indian and international buyers request a quotation?',
+    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact our sales team directly at +91-9217175025, +91-9217177088, or info@ezytek.in with your site location and required capacity.',
+  },
+]
+
 const contact = {
   phone: SALES_PHONES[0].whatsapp,
   phones: SALES_PHONES,
@@ -730,12 +864,14 @@ function Hero() {
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setCopyFocused(false)
       }}>
-      {slides.map((slide, index) =>
-        <div className="public-hero-copy" key={slide.image} data-active={index === current.index} inert={index !== current.index}>
+      {slides.map((slide, index) => {
+        const active = index === current.index
+        const HeadingTag = active ? 'h1' : 'h2'
+        return <div className="public-hero-copy" key={slide.image} data-active={active} inert={!active}>
           <span className={slide.eyebrowBadge ? 'public-hero-badge' : 'public-hero-eyebrow'}>
             {slide.eyebrow}
           </span>
-          <h1>{slide.title}</h1>
+          <HeadingTag className="public-hero-title">{slide.title}</HeadingTag>
           <p>{slide.description}</p>
           <div className="public-actions">
             <Link className="btn btn-primary public-hero-cta" to={slide.actionTo || (slide.category ? catalogPath(slide.category) : '/catalog')}>
@@ -745,7 +881,8 @@ function Hero() {
               {slide.secondaryLabel || 'See our work'}
             </Link>
           </div>
-        </div>)}
+        </div>
+      })}
     </div>
     <div className="public-hero-bottom">
       <div className="container public-hero-bottom-inner">
@@ -797,6 +934,7 @@ function CategoryRow({ name, products, shortlist, groupIndex = 0 }) {
       <div className="public-group-title">
         <h3>{name}</h3>
         <span className="public-count-pill">{products.length} {products.length === 1 ? 'item' : 'items'}</span>
+        <ChristmasCategoryPill category={name} />
       </div>
       <div className="public-group-controls">
         <Link className="public-inline" to={catalogPath(name)}>View All <ArrowRight size={15} aria-hidden="true" /></Link>
@@ -813,15 +951,21 @@ function CategoryRow({ name, products, shortlist, groupIndex = 0 }) {
     <div ref={stripRef} className="public-products public-product-strip">
       {products.slice(0, 8).map((product, index) => {
         const discount = discountFor(product)
-        return <article className="public-product" key={product._id} style={{ '--stagger': index }}>
+        const xmasOffer = isChristmasAutoWasher(product)
+        return <article className={'public-product' + (xmasOffer ? ' is-xmas-offer' : '')} key={product._id} style={{ '--stagger': index }}>
           <Link className="public-product-image" to={productPath(product._id)} tabIndex={-1} aria-hidden="true">
             <WebProductImage source={product.main_image} alt="" />
           </Link>
-          {discount > 0 && <span className="public-discount">{discount}% OFF</span>}
+          {discount > 0 && (
+            <span className={'public-discount' + (xmasOffer ? ' is-xmas-discount' : '')}>
+              {xmasOffer ? `🎄 ${discount}% XMAS OFF` : `${discount}% OFF`}
+            </span>
+          )}
           <SaveButton product={product} shortlist={shortlist} />
           <div className="public-product-body">
             <h4 className="public-product-title">{product.productName}</h4>
-            <p className="public-price">{priceFor(product)}{discount > 0 && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+            <p className="public-price">{priceFor(product)}{discount > 0 && !xmasOffer && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+            <ChristmasPriceNote product={product} />
             <Link className="btn btn-primary public-card-cta" to={productPath(product._id)} aria-label={'View details for ' + product.productName}>
               View Details
             </Link>
@@ -938,6 +1082,12 @@ function ContactLinks() {
 export function HomePage() {
   const request = useRequest('/')
   const shortlist = useShortlist()
+  useSeo({
+    title: 'Ezytek Clean | Automatic Car Wash Machine & Touchless Car Wash Equipment Manufacturer',
+    description: 'Ezytek Clean Pvt. Ltd. (Est. 2012) is an Indian manufacturer and exporter of Non-Contact Car Wash Machines, Touchless Car Wash Equipment, Automatic Car Wash Systems, High Pressure Water Compressors, and Industrial Washing Plants.',
+    canonical: '/',
+    jsonLd: [faqSchema(homeFaqs)],
+  })
   const names = request.data?.categories || []
   const productGroups = request.data?.data || []
   const groups = names.map((name, index) => ({
@@ -960,6 +1110,8 @@ export function HomePage() {
         ))}
       </div>
     </RevealSection>
+
+    <ChristmasOfferBanner />
 
     <RevealSection className="public-band public-catalogue-band">
       <div className="container">
@@ -998,8 +1150,10 @@ export function HomePage() {
           {featuredCategories.map((item, index) => (
             <article className="public-featured-card" key={item.category} style={{ '--stagger': index }}>
               <Link className="public-featured-media" to={catalogPath(item.category)} tabIndex={-1} aria-hidden="true">
-                <img src={item.image} alt="" loading="lazy" />
-                <span className="public-featured-badge">{item.badge}</span>
+                <img src={item.image} alt={`${item.title} by Ezytek Clean`} loading="lazy" decoding="async" />
+                <span className={'public-featured-badge' + (CHRISTMAS_THEME_ENABLED && item.category === automaticWasher ? ' is-xmas-discount' : '')}>
+                  {CHRISTMAS_THEME_ENABLED && item.category === automaticWasher ? `🎄 ${CHRISTMAS_AUTO_WASHER_DISCOUNT}% XMAS OFF` : item.badge}
+                </span>
               </Link>
               <div className="public-featured-body">
                 <span className="public-featured-tag">{item.tag}</span>
@@ -1122,6 +1276,25 @@ export function HomePage() {
       </div>
     </RevealSection>
 
+    <RevealSection className="public-band public-faq-band">
+      <div className="container">
+        <SectionHeading
+          badge="BUYER GUIDE & FAQS"
+          title="Frequently Asked Questions"
+          subtitle="Answers to common questions about our Automatic Car Wash Machines, Touchless Car Wash Equipment, and High Pressure Water Compressors."
+          centered
+        />
+        <div className="public-faq-list">
+          {homeFaqs.map((faq) => (
+            <details className="public-faq-item" key={faq.question}>
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </RevealSection>
+
     <RevealSection className="public-band public-contact-band">
       <div className="container public-contact">
         <div>
@@ -1157,6 +1330,12 @@ function youtubeId(value) {
 
 export function WorkProofPage() {
   const request = useRequest('/workproof')
+  useSeo({
+    title: 'Car Wash Machine Demonstrations & Installation Videos | Ezytek Clean',
+    description: 'Watch real installation videos and live demonstrations of Ezytek Clean Automatic Car Wash Machines, Touchless Car Wash Systems, and High Pressure Washers.',
+    canonical: '/workproof',
+    jsonLd: [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Work Proof', path: '/workproof' }])],
+  })
   const videos = (request.data?.data || []).filter((video) => video.isActive !== false)
     .map((video) => ({ ...video, youtubeId: youtubeId(video.youtubeUrl) })).filter((video) => video.youtubeId)
   return <section className="container public-page">
@@ -1168,7 +1347,7 @@ export function WorkProofPage() {
       {videos.map((video) => <article className="public-video" key={video._id}>
         <a className="public-video-preview" href={'https://www.youtube.com/watch?v=' + video.youtubeId} target="_blank" rel="noopener noreferrer"
           aria-label={'Watch ' + (video.title || 'video') + ' on YouTube'}>
-          <img src={'https://i.ytimg.com/vi/' + video.youtubeId + '/hqdefault.jpg'} alt="" loading="lazy" />
+          <img src={'https://i.ytimg.com/vi/' + video.youtubeId + '/hqdefault.jpg'} alt={video.title || 'Ezytek Clean equipment demonstration'} loading="lazy" decoding="async" />
           <span><Play aria-hidden="true" fill="currentColor" size={18} /></span>
         </a>
         <div className="public-video-copy"><h2>{video.title || 'Work proof video'}</h2>{video.description && <p>{video.description}</p>}</div>
@@ -1213,9 +1392,46 @@ const applications = [
   ['Fleet operations', 'Heavy Vehicle Washing Plant'],
 ]
 
+const infoSeoByTopic = {
+  about: {
+    title: 'About Ezytek Clean Pvt. Ltd. | Car Wash Equipment Manufacturer Since 2012',
+    description: 'Learn about Ezytek Clean Pvt. Ltd., a Ghaziabad, India manufacturer of Automatic Car Wash Machines, Touchless Car Wash Equipment, and Industrial Cleaning Machinery.',
+    label: 'About Us',
+  },
+  industries: {
+    title: 'Industries Served | Automotive, Railway, Fleet & Industrial Cleaning | Ezytek Clean',
+    description: 'Discover cleaning systems engineered by Ezytek Clean for car wash centres, dealerships, heavy vehicle fleets, railways, and manufacturing plants.',
+    label: 'Industries Served',
+  },
+  contact: {
+    title: 'Contact Ezytek Clean | Sales & Equipment Quotation Enquiries',
+    description: 'Contact Ezytek Clean Pvt. Ltd. sales at +91-9217175025, +91-9217177088, or info@ezytek.in for automatic car wash machine and industrial cleaning quotations.',
+    label: 'Contact Us',
+  },
+  terms: {
+    title: 'Quotation Terms | Ezytek Clean Pvt. Ltd.',
+    description: 'Review quotation, pricing, and custom equipment terms for Ezytek Clean machinery orders.',
+    label: 'Quotation Terms',
+  },
+  shipping: {
+    title: 'Delivery & Installation Information | Ezytek Clean Pvt. Ltd.',
+    description: 'Learn about machinery transport, delivery planning, and installation coordination from Ezytek Clean Pvt. Ltd.',
+    label: 'Delivery Information',
+  },
+}
+
 export function InfoPage() {
   const [params] = useSearchParams()
   const topic = params.get('topic') || 'about'
+  const topicSeo = infoSeoByTopic[topic] || infoSeoByTopic.about
+  useSeo({
+    title: topicSeo.title,
+    description: topicSeo.description,
+    canonical: topic === 'about' ? '/info?topic=about' : '/info?topic=' + encodeURIComponent(topic),
+    jsonLd: topic === 'privacy'
+      ? []
+      : [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: topicSeo.label, path: '/info?topic=' + encodeURIComponent(topic) }])],
+  })
   if (topic === 'privacy') return <PrivacyPolicyPage />
   const policy = Object.hasOwn(policies, topic) ? policies[topic] : null
   if (topic === 'contact') {

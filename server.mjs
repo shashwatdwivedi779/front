@@ -1,5 +1,6 @@
 import express from 'express'
 import { createProxyMiddleware } from 'http-proxy-middleware'
+import fs from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { allowApiRequest, backendOrigin } from './web-config.mjs'
@@ -12,8 +13,149 @@ try {
 
 const app = express()
 const target = backendOrigin(process.env.BACKEND_URL)
+const siteOrigin = (process.env.SITE_URL || 'https://ezytekglobal.com').replace(/\/+$/, '')
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
-const index = fileURLToPath(new URL('./dist/index.html', import.meta.url))
+const indexPath = fileURLToPath(new URL('./dist/index.html', import.meta.url))
+
+const PRODUCT_CATEGORIES = [
+  'Automatic Car Washer',
+  'High Pressure Washer',
+  'Plunger Pump',
+  'Dry Cleaner & Vacuum Cleaner',
+  'Underbody & Top Wash Cleaner',
+  'Heavy Vehicle Washing Plant',
+  'Steam Cleaner',
+  'ABC Setup',
+  'Accessories',
+]
+
+const NOINDEX_PREFIXES = ['/admin', '/account', '/login', '/saved', '/quotes', '/orders', '/complaints', '/quote/']
+
+function escapeXml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;')
+}
+
+function escapeAttr(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+let sitemapCache = { xml: '', expiresAt: 0 }
+
+async function buildDynamicSitemap() {
+  const now = Date.now()
+  if (sitemapCache.xml && sitemapCache.expiresAt > now) {
+    return sitemapCache.xml
+  }
+
+  const staticEntries = [
+    { path: '/', changefreq: 'weekly', priority: '1.0' },
+    { path: '/catalog', changefreq: 'daily', priority: '0.9' },
+    ...PRODUCT_CATEGORIES.map((category) => ({
+      path: '/catalog?category=' + encodeURIComponent(category),
+      changefreq: 'weekly',
+      priority: '0.85',
+    })),
+    { path: '/workproof', changefreq: 'weekly', priority: '0.8' },
+    { path: '/setup', changefreq: 'monthly', priority: '0.7' },
+    { path: '/info?topic=about', changefreq: 'monthly', priority: '0.7' },
+    { path: '/info?topic=industries', changefreq: 'monthly', priority: '0.7' },
+    { path: '/info?topic=contact', changefreq: 'monthly', priority: '0.8' },
+    { path: '/privacy-policy', changefreq: 'yearly', priority: '0.4' },
+    { path: '/terms-and-conditions', changefreq: 'yearly', priority: '0.4' },
+  ]
+
+  const productEntries = []
+  try {
+    const response = await fetch(`${target}/products?category=All`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
+    })
+    if (response.ok) {
+      const payload = await response.json().catch(() => null)
+      const products = Array.isArray(payload?.data) ? payload.data : []
+      for (const product of products) {
+        if (!product?._id) continue
+        const lastmod = product.updatedAt ? new Date(product.updatedAt).toISOString().slice(0, 10) : null
+        productEntries.push({
+          path: '/product/' + encodeURIComponent(product._id),
+          changefreq: 'weekly',
+          priority: '0.8',
+          lastmod,
+        })
+      }
+    }
+  } catch {
+    // Graceful fallback to static URLs if backend is temporarily unreachable
+  }
+
+  const urls = [...staticEntries, ...productEntries].map((entry) => {
+    const loc = escapeXml(`${siteOrigin}${entry.path}`)
+    const lastmodTag = entry.lastmod ? `\n    <lastmod>${escapeXml(entry.lastmod)}</lastmod>` : ''
+    return `  <url>
+    <loc>${loc}</loc>
+    <xhtml:link rel="alternate" hreflang="en-IN" href="${loc}" />
+    <xhtml:link rel="alternate" hreflang="en" href="${loc}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />${lastmodTag}
+    <changefreq>${entry.changefreq}</changefreq>
+    <priority>${entry.priority}</priority>
+  </url>`
+  })
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`
+  sitemapCache = { xml, expiresAt: now + 10 * 60 * 1000 }
+  return xml
+}
+
+function buildVerificationTags() {
+  const tags = []
+  if (process.env.GOOGLE_SITE_VERIFICATION) {
+    tags.push(`<meta name="google-site-verification" content="${escapeAttr(process.env.GOOGLE_SITE_VERIFICATION.trim())}" />`)
+  }
+  if (process.env.BING_SITE_VERIFICATION) {
+    tags.push(`<meta name="msvalidate.01" content="${escapeAttr(process.env.BING_SITE_VERIFICATION.trim())}" />`)
+  }
+  return tags.join('\n    ')
+}
+
+let cachedHtml = null
+function readIndexHtml() {
+  if (!cachedHtml && fs.existsSync(indexPath)) {
+    cachedHtml = fs.readFileSync(indexPath, 'utf8')
+  }
+  return cachedHtml || ''
+}
+
+function renderHtmlForRoute(req) {
+  let html = readIndexHtml()
+  if (!html) return null
+
+  const cleanPath = req.path === '/' ? '/' : req.path.replace(/\/+$/, '')
+  const isNoIndex = NOINDEX_PREFIXES.some((prefix) => cleanPath === prefix || cleanPath.startsWith(prefix + '/') || (prefix.endsWith('/') && cleanPath.startsWith(prefix)))
+  const canonicalPath = cleanPath === '/catalog' && req.query.category
+    ? `/catalog?category=${encodeURIComponent(String(req.query.category))}`
+    : cleanPath === '/info' && req.query.topic
+      ? `/info?topic=${encodeURIComponent(String(req.query.topic))}`
+      : cleanPath
+  const canonicalUrl = `${siteOrigin}${canonicalPath}`
+
+  html = html.replace('<!--SEO_VERIFICATION_TAGS-->', buildVerificationTags())
+  html = html.replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${escapeAttr(canonicalUrl)}" />`)
+  html = html.replace(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${escapeAttr(canonicalUrl)}" />`)
+  html = html.replace(/<link rel="alternate" hreflang="en-IN" href="[^"]*" \/>/, `<link rel="alternate" hreflang="en-IN" href="${escapeAttr(canonicalUrl)}" />`)
+  html = html.replace(/<link rel="alternate" hreflang="en" href="[^"]*" \/>/, `<link rel="alternate" hreflang="en" href="${escapeAttr(canonicalUrl)}" />`)
+  html = html.replace(/<link rel="alternate" hreflang="x-default" href="[^"]*" \/>/, `<link rel="alternate" hreflang="x-default" href="${escapeAttr(canonicalUrl)}" />`)
+
+  if (isNoIndex) {
+    html = html.replace(/<meta name="robots" content="[^"]*" \/>/, '<meta name="robots" content="noindex, nofollow" />')
+  }
+
+  return html
+}
 
 app.disable('x-powered-by')
 app.use((_req, res, next) => {
@@ -40,10 +182,34 @@ app.use('/api', allowApiRequest, createProxyMiddleware({
   },
 }))
 
-app.use(express.static(dist))
+app.get('/sitemap.xml', async (_req, res) => {
+  const xml = await buildDynamicSitemap()
+  res.set({
+    'Content-Type': 'application/xml; charset=utf-8',
+    'Cache-Control': 'public, max-age=600',
+  })
+  res.send(xml)
+})
+
+app.use('/assets', express.static(dist + 'assets', {
+  maxAge: '1y',
+  immutable: true,
+}))
+
+app.use(express.static(dist, {
+  maxAge: '1d',
+  index: false,
+}))
+
 app.get('/{*path}', (req, res, next) => {
   if (!req.accepts('html')) return next()
-  return res.sendFile(index)
+  const html = renderHtmlForRoute(req)
+  if (!html) return res.sendFile(indexPath)
+  res.set({
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-cache',
+  })
+  return res.send(html)
 })
 
 const port = Number(process.env.PORT || 3000)

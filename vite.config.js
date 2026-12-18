@@ -30,5 +30,19 @@ export default defineConfig(({ command, mode, isPreview }) => {
     },
   } : undefined
 
-  return { plugins: [apiGuard, react()], server: { proxy }, preview: { proxy } }
+  return {
+    plugins: [apiGuard, react()],
+    server: { proxy },
+    preview: { proxy },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+            'vendor-icons': ['lucide-react'],
+          },
+        },
+      },
+    },
+  }
 })

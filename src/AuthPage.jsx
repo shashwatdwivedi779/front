@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { useAuth, useToast } from './context'
+import { useSeo } from './seo'
 import { Loading } from './shared'
 
 function destination(value, role) {
@@ -24,6 +25,12 @@ const emptyFields = { email: '', userName: '', city: '', password: '', confirm: 
 
 export function AuthPage() {
   const { user, status, authenticate } = useAuth()
+  useSeo({
+    title: 'Sign In or Create Account | Ezytek Clean',
+    description: 'Sign in or create an Ezytek Clean account to manage your equipment shortlist, quotations, and orders.',
+    canonical: '/login',
+    noIndex: true,
+  })
   const { state } = useLocation()
   const navigate = useNavigate()
   const toast = useToast()

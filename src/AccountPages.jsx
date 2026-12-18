@@ -8,6 +8,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from './api'
 import { PRODUCT_CATEGORIES, QUOTE_STATUSES, whatsappUrl } from './catalog'
 import { useAuth, useToast } from './context'
+import { useSeo } from './seo'
 import { BackLink, Badge, Empty, Failure, Loading, dateLabel, money } from './shared'
 import { useRequest } from './useRequest'
 
@@ -74,6 +75,7 @@ export function SignOutButton({ className = 'btn btn-danger' }) {
 
 export function AccountPage() {
   const { user, status, error, retry } = useAuth()
+  useSeo({ title: 'My Account | Ezytek Clean', description: 'Manage your Ezytek Clean account, quotations, and orders.', canonical: '/account', noIndex: true })
   const details = useRequest(user?.role === 'Customer' ? '/user' : null)
   if (user?.role === 'Admin') return <Navigate to="/admin" replace />
   const profile = details.data?.data?.user || user
@@ -110,6 +112,7 @@ export function AccountPage() {
 }
 
 export function ChangePasswordPage() {
+  useSeo({ title: 'Change Password | Ezytek Clean', description: 'Update your Ezytek Clean account password.', canonical: '/account/change-password', noIndex: true })
   const toast = useToast()
   const navigate = useNavigate()
   const [pending, setPending] = useState(false)
@@ -181,6 +184,12 @@ function QuoteRecord({ quote }) {
 }
 
 export function QuotesPage({ orders = false }) {
+  useSeo({
+    title: orders ? 'My Orders | Ezytek Clean' : 'My Quotations | Ezytek Clean',
+    description: 'Track your Ezytek Clean equipment quotations and confirmed orders.',
+    canonical: orders ? '/orders' : '/quotes',
+    noIndex: true,
+  })
   const [filter, setFilter] = useState('All')
   const request = useRequest(orders ? '/user/orders' : '/user/quotes')
   const records = Array.isArray(request.data?.data) ? request.data.data : []
@@ -205,6 +214,7 @@ export function QuotesPage({ orders = false }) {
 const complaintTypes = ['Technical Complaint', 'Product Complaint', 'Other']
 
 export function ComplaintsPage() {
+  useSeo({ title: 'My Complaints | Ezytek Clean', description: 'View and track your Ezytek Clean service complaints.', canonical: '/complaints', noIndex: true })
   const [page, setPage] = useState(1)
   const request = useRequest('/user/complaints?page=' + page + '&limit=10')
   const complaints = request.data?.complaints || []
@@ -235,6 +245,7 @@ export function ComplaintsPage() {
 }
 
 export function NewComplaintPage() {
+  useSeo({ title: 'Submit a Complaint | Ezytek Clean', description: 'Report a product or technical support issue to Ezytek Clean.', canonical: '/complaints/new', noIndex: true })
   const [params] = useSearchParams()
   const [type, setType] = useState(params.get('quotationId') ? complaintTypes[1] : complaintTypes[0])
   const [pending, setPending] = useState(false)

@@ -5,9 +5,11 @@ import { AdminComplaintDetail, AdminComplaints, AdminCustomers, AdminDashboard, 
 import { AccountPage, ChangePasswordPage, ComplaintsPage, NewComplaintPage, QuotesPage } from './AccountPages'
 import { AuthPage } from './AuthPage'
 import { SALES_PHONES, whatsappUrl } from './catalog'
+import { ChristmasBrandBadge, ChristmasHeaderLights, ChristmasThemeController } from './christmas'
 import { PrivacyPolicyPage, TermsConditionsPage } from './LegalPages'
 import { CatalogPage, HomePage, InfoPage, ProductPage, QuotePage, SavedPage, WorkProofPage } from './PublicPages'
 import { useAuth } from './context'
+import { breadcrumbSchema, useSeo } from './seo'
 import { Badge, Empty, Failure, Loading } from './shared'
 import { useRequest } from './useRequest'
 
@@ -34,14 +36,14 @@ function SiteLayout() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  return <>
+  return <ChristmasThemeController>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <header className="site-header">
       <div className="container site-header-inner">
         <Link className="brand" to="/" aria-label="Ezytek Clean home">
           <img src="/assets/brand/logo_op.webp" alt="" />
           <span className="brand-text">
-            <strong>Ezytek</strong>
+            <strong>Ezytek <ChristmasBrandBadge /></strong>
             <small>Clean Pvt. Ltd.</small>
           </span>
         </Link>
@@ -61,6 +63,7 @@ function SiteLayout() {
           <Link className="mobile-account-link" to={user ? '/account' : '/login'}><UserRound size={15} aria-hidden="true" />{user ? 'Account' : 'Sign in'}</Link>
         </div>
       </div>
+      <ChristmasHeaderLights />
     </header>
     <main id="main-content"><Outlet /></main>
     <footer className="site-footer">
@@ -130,7 +133,7 @@ function SiteLayout() {
     <nav className="site-mobile-nav" aria-label="Main navigation">
       {tabs.map(([path, label, Icon]) => <NavLink end={path === '/'} key={path} to={path}><Icon size={20} aria-hidden="true" /><span>{label}</span></NavLink>)}
     </nav>
-  </>
+  </ChristmasThemeController>
 }
 
 function RequireSession({ admin = false }) {
@@ -145,6 +148,12 @@ function RequireSession({ admin = false }) {
 
 function SetupPage() {
   useRequest('/products/setup')
+  useSeo({
+    title: 'Turnkey Car-Washing Setup & Bay Planning | Ezytek Clean',
+    description: 'Plan your commercial car-washing centre or dealership bay layout with turnkey Automatic Car Wash Machines and engineering guidance from Ezytek Clean Pvt. Ltd.',
+    canonical: '/setup',
+    jsonLd: [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Car-Washing Setup', path: '/setup' }])],
+  })
   const href = whatsappUrl(SALES_PHONES[0].whatsapp, 'Hello, I would like to discuss a turnkey car-washing setup.')
   return <section className="container account-page">
     <h1>Car-Washing Setup</h1>
