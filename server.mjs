@@ -41,7 +41,7 @@ function slugifyProduct(name) {
     .replace(/^-+|-+$/g, '')
 }
 
-const NOINDEX_PREFIXES = ['/admin', '/account', '/login', '/saved', '/quotes', '/orders', '/complaints', '/quote/']
+const NOINDEX_PREFIXES = ['/admin', '/account', '/login', '/reset-password', '/saved', '/quotes', '/orders', '/complaints', '/quote/']
 
 function escapeXml(value) {
   return String(value)

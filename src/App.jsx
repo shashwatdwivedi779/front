@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { ArrowUp, Heart, House, LayoutGrid, Mail, MapPin, MessageCircle, Phone, Search, UserRound } from 'lucide-react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AdminComplaintDetail, AdminComplaints, AdminCustomers, AdminDashboard, AdminLayout, AdminProductEditor, AdminProducts, AdminQuotes, AdminWorkProof } from './AdminPages'
-import { AccountPage, ChangePasswordPage, ComplaintsPage, NewComplaintPage, QuotesPage } from './AccountPages'
-import { AuthPage } from './AuthPage'
+import { AccountPage, ChangePasswordPage, ComplaintsPage, DeleteAccountPage, NewComplaintPage, QuotesPage } from './AccountPages'
+import { AuthPage, ResetPasswordPage } from './AuthPage'
 import { SALES_PHONES, whatsappUrl } from './catalog'
 import { ChristmasBrandBadge, ChristmasHeaderLights, ChristmasThemeController } from './christmas'
 import { PrivacyPolicyPage, TermsConditionsPage } from './LegalPages'
@@ -185,9 +185,11 @@ export default function App() {
       <Route path="terms-and-conditions" element={<TermsConditionsPage />} />
       <Route path="setup" element={<SetupPage />} />
       <Route path="login" element={<AuthPage />} />
+      <Route path="reset-password" element={<ResetPasswordPage />} />
       <Route path="account" element={<AccountPage />} />
       <Route element={<RequireSession />}>
         <Route path="account/change-password" element={<ChangePasswordPage />} />
+        <Route path="account/delete" element={<DeleteAccountPage />} />
         <Route path="quote/:id" element={<QuotePage />} />
         <Route path="quotes" element={<QuotesPage />} />
         <Route path="orders" element={<QuotesPage orders />} />

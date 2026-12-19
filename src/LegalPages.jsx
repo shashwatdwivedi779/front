@@ -120,15 +120,26 @@ export function PrivacyPolicyPage() {
         </section>
 
         <section className="public-legal-section">
-          <h2>7. Data Retention</h2>
-          <p>Ezytek retains personal information only for as long as reasonably necessary to fulfil the purposes described in this Privacy Policy, including account management, customer communication, business operations, security, and legal compliance.</p>
-          <p>Retention periods may vary depending on the nature of the information, the purpose for which it was collected, whether the user maintains an active account, applicable legal requirements, and the need to resolve disputes or enforce legal rights. When information is no longer required, we will take appropriate steps to delete or anonymise it, subject to legal requirements and legitimate retention obligations.</p>
+          <h2>7. Data Retention and Deletion</h2>
+          <p>Ezytek Clean Pvt. Ltd. retains personal information only for as long as necessary to provide our services and meet legal obligations:</p>
+          <ul>
+            <li><strong>Account profile, saved equipment shortlist, quotation enquiries, and service complaints:</strong> Retained while your account remains active, and permanently deleted immediately upon verified account deletion.</li>
+            <li><strong>Email verification OTPs:</strong> Automatically expire and are deleted within <strong>5 minutes</strong>.</li>
+            <li><strong>Password reset links and codes:</strong> Automatically expire and are invalidated within <strong>15 minutes</strong> (or immediately upon use).</li>
+            <li><strong>Statutory business records:</strong> Where commercial invoices or tax records have been issued offline under Indian law, only legally mandated accounting records may be retained as required by statute.</li>
+          </ul>
         </section>
 
         <section className="public-legal-section">
-          <h2>8. User Rights and Choices</h2>
-          <p>Subject to applicable laws, users may have rights regarding their personal information, including requesting access to personal information, requesting correction of inaccurate or incomplete information, requesting deletion where legally permissible, withdrawing consent where processing is based on consent, and raising concerns or grievances regarding processing.</p>
-          <p>Users may exercise applicable rights by contacting Ezytek using the details in this Privacy Policy. We may need to verify a requester’s identity before processing certain requests.</p>
+          <h2>8. Account Deletion Procedure &amp; User Rights</h2>
+          <p>You can permanently delete your Ezytek Clean account and associated data at any time using either our mobile app or website:</p>
+          <ul>
+            <li><strong>In the Ezytek Clean Mobile App:</strong> Open <em>Account → Delete Account</em>, request a 6-digit verification OTP to your registered email address, enter the OTP, and confirm permanent deletion.</li>
+            <li><strong>On the Website:</strong> Sign in at <Link to="/account/delete">ezytekglobal.com/account/delete</Link> (via <em>Account → Delete Account</em>), verify with the email OTP, and confirm permanent deletion.</li>
+            <li><strong>Via Email Support:</strong> If you cannot access your account, email <a href="mailto:info@ezytekclean.com">info@ezytekclean.com</a> from your registered email address with the subject “Account Deletion Request”. We process verified email requests within 7 business days.</li>
+          </ul>
+          <p><strong>What is deleted:</strong> Completing account deletion permanently removes your user profile (name, email, city, hashed password), saved equipment shortlist, quotation requests, service complaints, and active login sessions. This action cannot be undone.</p>
+          <p>Subject to applicable laws, you may also request access to or correction of your personal information by contacting us.</p>
         </section>
 
         <section className="public-legal-section">
@@ -137,9 +148,9 @@ export function PrivacyPolicyPage() {
         </section>
 
         <section className="public-legal-section">
-          <h2>10. Children’s Privacy</h2>
-          <p>The Ezytek Platform is intended for individuals aged 13 years and above. We do not knowingly intend to collect personal information from children below the age of 13.</p>
-          <p>Individuals below 18 years of age should use the Platform under the supervision of a parent or legal guardian. Where personal information relating to minors is processed, it will be handled in accordance with applicable legal requirements, including any required parental or guardian consent. If we become aware that personal information has been collected in circumstances that violate applicable children’s privacy requirements, we will take appropriate steps to address the situation.</p>
+          <h2>10. Audience &amp; Children’s Privacy</h2>
+          <p>The Ezytek Platform contains product catalogs and industrial equipment information suitable for general audiences (<strong>3+</strong>) with no age-restricted content. However, creating an account, submitting equipment quotations, or registering commercial service complaints is <strong>recommended for users aged 13 years and above</strong> (or under the supervision of a parent or legal guardian).</p>
+          <p>We do not knowingly collect unnecessary personal data from young children. If a parent or guardian believes a child has submitted personal information without consent, please contact <a href="mailto:info@ezytekclean.com">info@ezytekclean.com</a> and we will promptly delete the account and data.</p>
         </section>
 
         <section className="public-legal-section">
@@ -153,8 +164,9 @@ export function PrivacyPolicyPage() {
         </section>
 
         <section className="public-legal-section">
-          <h2>13. Contact Us and Privacy Requests</h2>
-          <LegalContactBlock intro="If you have questions, concerns, complaints, or requests regarding this Privacy Policy or the handling of your personal information, please contact:" />
+          <h2>13. In-App Privacy Policy Access &amp; Contact Us</h2>
+          <p>This Privacy Policy is accessible at any time inside the <strong>Ezytek Clean mobile application</strong> via <em>Account → Privacy Policy</em> as well as on the registration screen, and online at <a href="https://ezytekglobal.com/privacy-policy">https://ezytekglobal.com/privacy-policy</a>.</p>
+          <LegalContactBlock intro="If you have questions, concerns, account deletion requests, or privacy enquiries, please contact:" />
           <p className="public-legal-note">We will review privacy-related requests and respond in accordance with applicable legal requirements.</p>
         </section>
       </div>
@@ -190,9 +202,9 @@ export function TermsConditionsPage() {
         </section>
 
         <section className="public-legal-section">
-          <h2>2. Eligibility and Age Requirements</h2>
-          <p>The Ezytek Platform is intended for individuals aged 13 years and above. Users below 18 years of age should use the Platform under the supervision and guidance of a parent or legal guardian.</p>
-          <p>Users must have the legal capacity or appropriate authorisation to enter into any applicable business or contractual arrangement. Users must ensure that their use of the Platform complies with applicable laws and regulations. Any processing of a child’s personal data will be handled in accordance with applicable law and required parental or guardian consent.</p>
+          <h2>2. Audience &amp; Eligibility</h2>
+          <p>Browsing the Ezytek Platform is open to general audiences (3+ rated). Creating an account, submitting equipment quotations, or raising service complaints is recommended for users aged 13 years and above, and commercial transactions should be entered into by authorised adults or under parental/guardian supervision.</p>
+          <p>Users must ensure that their use of the Platform complies with applicable laws and regulations.</p>
         </section>
 
         <section className="public-legal-section">

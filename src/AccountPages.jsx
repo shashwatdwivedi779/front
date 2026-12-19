@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   ArrowRight, BriefcaseBusiness, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Clock,
   Heart, Info, LockKeyhole, LogOut, MessageCircle, MessageSquare, Package, PackageCheck, Phone,
-  PlayCircle, Plus, Search, Shield, Truck, UserRound, Wrench, XCircle,
+  PlayCircle, Plus, Search, Shield, Trash2, Truck, UserRound, Wrench, XCircle,
 } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from './api'
@@ -18,6 +18,7 @@ const accountLinks = [
   ['/orders', 'My Confirmed Orders', PackageCheck],
   ['/saved', 'Saved Equipment', Heart],
   ['/account/change-password', 'Change Password', LockKeyhole],
+  ['/account/delete', 'Delete Account', Trash2],
 ]
 const supportLinks = [
   ['/workproof', 'See Our Work Videos', PlayCircle],
@@ -150,6 +151,113 @@ export function ChangePasswordPage() {
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="btn btn-primary" disabled={pending}>{pending ? 'Updating…' : 'Update password'}</button>
     </form>
+  </section>
+}
+
+export function DeleteAccountPage() {
+  useSeo({ title: 'Delete Account | Ezytek Clean', description: 'Permanently delete your Ezytek Clean account via email OTP verification.', canonical: '/account/delete', noIndex: true })
+  const { user, logout } = useAuth()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [otpSent, setOtpSent] = useState(false)
+  const [otp, setOtp] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
+
+  if (user?.role === 'Admin') return <Navigate to="/admin" replace />
+
+  async function requestOtp() {
+    if (pending || cooldown > 0) return
+    setPending(true)
+    setError('')
+    try {
+      await api('/user/delete-account/send-otp', { method: 'POST' })
+      setOtpSent(true)
+      setCooldown(30)
+      toast('Account deletion OTP sent to your email.')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function confirmDelete(event) {
+    event.preventDefault()
+    if (pending) return
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError('Enter the 6-digit verification OTP sent to your email.')
+      return
+    }
+    if (!confirmed) {
+      setError('Please confirm that you understand this action is permanent.')
+      return
+    }
+    setPending(true)
+    setError('')
+    try {
+      await api('/user/delete-account/confirm', { method: 'POST', body: { otp: otp.trim() } })
+      try { await logout() } catch { /* Session already cleared on backend */ }
+      toast('Your account has been permanently deleted.')
+      navigate('/', { replace: true })
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return <section className="container account-page">
+    <BackLink to="/account">Account</BackLink>
+    <h1>Delete Account</h1>
+    <div className="form-panel form-stack">
+      <p className="muted">
+        Deleting your account permanently removes your profile ({user?.email}), saved equipment shortlist, quotation requests, service complaints, and active sessions. This action cannot be undone.
+      </p>
+      {!otpSent ? (
+        <>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button type="button" className="btn btn-danger" disabled={pending} onClick={requestOtp}>
+            {pending ? 'Sending OTP…' : 'Send verification OTP to my email'}
+          </button>
+        </>
+      ) : (
+        <form className="form-stack" onSubmit={confirmDelete}>
+          <p className="muted">Enter the 6-digit OTP sent to <strong>{user?.email}</strong> (valid for 5 minutes).</p>
+          <label className="form-field">6-digit verification OTP
+            <input
+              value={otp}
+              onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              placeholder="123456"
+              disabled={pending}
+              required
+            />
+          </label>
+          <label className="auth-terms-check">
+            <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={pending} required />
+            <span>I understand my account and associated data will be permanently deleted.</span>
+          </label>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="srv-form-actions">
+            <button className="btn btn-danger" disabled={pending}>{pending ? 'Deleting account…' : 'Permanently delete account'}</button>
+            <button type="button" className="btn btn-secondary" disabled={pending || cooldown > 0} onClick={requestOtp}>
+              {cooldown > 0 ? `Resend OTP in ${cooldown}s` : 'Resend OTP'}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   </section>
 }
 
