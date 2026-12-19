@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, assetUrl } from './api'
-import { PRODUCT_CATEGORIES, SALES_PHONES, whatsappUrl } from './catalog'
+import { isObjectId, PRODUCT_CATEGORIES, productSlugPath, SALES_PHONES, slugifyProduct, whatsappUrl } from './catalog'
 import {
   applyChristmasDiscount,
   CHRISTMAS_AUTO_WASHER_DISCOUNT,
@@ -25,7 +25,7 @@ import { useRequest } from './useRequest'
 import './public.css'
 
 const placeholder = '/assets/placeholders/product-placeholder.svg'
-const productPath = (id) => '/product/' + encodeURIComponent(id)
+const productPath = (productOrId) => productSlugPath(productOrId)
 const quotePath = (id) => '/quote/' + encodeURIComponent(id)
 const catalogPath = (category) => '/catalog?category=' + encodeURIComponent(category)
 const adminProductPath = (id) => '/admin/product?id=' + encodeURIComponent(id)
@@ -48,8 +48,11 @@ function discountFor(product) {
   return applyChristmasDiscount(product, base)
 }
 
-function RequestState({ request, label = 'Loading…' }) {
-  if (request.loading) return <p className="public-state" role="status"><span className="spinner" />{label}</p>
+function RequestState({ request, label = 'Loading…', skeleton = null }) {
+  if (request.loading) {
+    if (skeleton) return <div role="status" aria-label={label}>{skeleton}</div>
+    return <p className="public-state" role="status"><span className="spinner" />{label}</p>
+  }
   if (request.error) {
     return <div className="public-state" role="alert">
       <p>{request.error.message || 'Could not load this page.'}</p>
@@ -57,6 +60,95 @@ function RequestState({ request, label = 'Loading…' }) {
     </div>
   }
   return null
+}
+
+function ProductGridSkeleton({ count = 8, strip = false }) {
+  return (
+    <div className={strip ? 'public-products public-product-strip' : 'public-products'} aria-hidden="true">
+      {Array.from({ length: count }, (_, idx) => (
+        <div className="public-product skel-card" key={idx}>
+          <div className="public-product-image skel-box" />
+          <div className="public-product-body skel-body">
+            {!strip && <span className="skel-line skel-w-40 skel-h-10" />}
+            <span className="skel-line skel-w-85 skel-h-16" />
+            <span className="skel-line skel-w-60 skel-h-14" />
+            <span className="skel-line skel-w-100 skel-h-34 skel-btn" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function HomeCatalogSkeleton() {
+  return (
+    <div className="skel-home-groups" aria-hidden="true">
+      {[0, 1].map((group) => (
+        <div className="public-home-group" key={group}>
+          <div className="public-group-header">
+            <div className="public-group-title">
+              <span className="skel-line skel-w-180 skel-h-22" />
+              <span className="skel-line skel-w-60 skel-h-20 skel-pill" />
+            </div>
+            <span className="skel-line skel-w-80 skel-h-16" />
+          </div>
+          <ProductGridSkeleton count={5} strip />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ProductDetailSkeleton() {
+  return (
+    <div className="public-detail-sections" aria-hidden="true">
+      <div className="public-detail-heading">
+        <span className="skel-line skel-w-140 skel-h-24 skel-pill" />
+        <span className="skel-line skel-w-60 skel-h-30" />
+      </div>
+      <div className="public-product-detail">
+        <div className="public-detail-column">
+          <div className="public-panel skel-detail-box">
+            <span className="skel-line skel-w-80 skel-h-18" />
+            <div className="skel-box skel-detail-img" />
+            <div className="skel-thumbs">
+              {[0, 1, 2].map((idx) => <span className="skel-box skel-thumb" key={idx} />)}
+            </div>
+          </div>
+        </div>
+        <div className="public-detail-column">
+          <div className="public-panel skel-detail-box">
+            <span className="skel-line skel-w-120 skel-h-18" />
+            <span className="skel-line skel-w-100 skel-h-14" />
+            <span className="skel-line skel-w-95 skel-h-14" />
+            <span className="skel-line skel-w-75 skel-h-14" />
+            <span className="skel-line skel-w-45 skel-h-26 skel-mt" />
+            <div className="skel-actions">
+              <span className="skel-line skel-w-180 skel-h-42 skel-btn" />
+              <span className="skel-line skel-w-140 skel-h-42 skel-btn" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function WorkProofSkeleton() {
+  return (
+    <div className="public-videos" aria-hidden="true">
+      {Array.from({ length: 6 }, (_, idx) => (
+        <div className="public-video skel-card" key={idx}>
+          <div className="public-video-preview skel-box" />
+          <div className="public-video-copy skel-body">
+            <span className="skel-line skel-w-80 skel-h-16" />
+            <span className="skel-line skel-w-95 skel-h-12" />
+            <span className="skel-line skel-w-60 skel-h-12" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function Empty({ title, children }) {
@@ -147,7 +239,7 @@ function ProductGrid({ products, shortlist, compact = false }) {
       const discount = discountFor(product)
       const xmasOffer = isChristmasAutoWasher(product)
       return <article className={'public-product' + (xmasOffer ? ' is-xmas-offer' : '')} key={product._id} style={{ '--stagger': index }}>
-        <Link className="public-product-image" to={productPath(product._id)} tabIndex={-1} aria-hidden="true">
+        <Link className="public-product-image" to={productPath(product)} tabIndex={-1} aria-hidden="true">
           <WebProductImage source={product.main_image} alt="" />
         </Link>
         {discount > 0 && (
@@ -161,7 +253,7 @@ function ProductGrid({ products, shortlist, compact = false }) {
           <h3 className="public-product-title">{product.productName}</h3>
           <p className="public-price">{priceFor(product)}{discount > 0 && !xmasOffer && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
           <ChristmasPriceNote product={product} />
-          <Link className="btn btn-primary public-card-cta" to={productPath(product._id)} aria-label={'View details for ' + product.productName}>
+          <Link className="btn btn-primary public-card-cta" to={productPath(product)} aria-label={'View details for ' + product.productName}>
             View details <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
@@ -176,10 +268,21 @@ export function CatalogPage() {
   const [params, setParams] = useSearchParams()
   const category = params.get('category') || 'All'
   const query = params.get('search') || ''
-  const request = useRequest('/products?category=' + encodeURIComponent(category))
+  // Always fetch once via shared cached '/products?category=All' and filter client-side for instant category switching
+  const request = useRequest('/products?category=All')
   const shortlist = useShortlist()
   const normalized = query.toLowerCase()
-  const matches = (request.data?.data || []).filter((product) => !normalized ||
+  const allProducts = Array.isArray(request.data?.data) ? request.data.data : []
+  const categoryFiltered = category === 'All'
+    ? [...allProducts].sort((a, b) => {
+        const indexA = PRODUCT_CATEGORIES.indexOf(a.category)
+        const indexB = PRODUCT_CATEGORIES.indexOf(b.category)
+        const rankA = indexA === -1 ? PRODUCT_CATEGORIES.length : indexA
+        const rankB = indexB === -1 ? PRODUCT_CATEGORIES.length : indexB
+        return rankA - rankB
+      })
+    : allProducts.filter((product) => product.category === category)
+  const matches = categoryFiltered.filter((product) => !normalized ||
     [product.productName, product.category].some((value) => typeof value === 'string' && value.toLowerCase().includes(normalized)))
   const pages = Math.max(1, Math.ceil(matches.length / pageSize))
   const activePage = Math.min(pages, Math.max(1, Math.floor(Number(params.get('page')) || 1)))
@@ -237,7 +340,7 @@ export function CatalogPage() {
       </div>}
       {category === automaticWasher && <ChristmasDetailCallout product={{ category: automaticWasher }} />}
     </div>
-    <RequestState request={request} label="Loading equipment…" />
+    <RequestState request={request} label="Loading equipment…" skeleton={<ProductGridSkeleton count={8} />} />
     {!request.loading && !request.error && (products.length
       ? <ProductGrid products={products} shortlist={shortlist} />
       : <Empty title="No equipment found"><button className="btn btn-secondary" onClick={() => setParams({})}>Show all equipment</button></Empty>)}
@@ -251,13 +354,43 @@ export function CatalogPage() {
 
 export function ProductPage() {
   const { id } = useParams()
-  const request = useRequest('/products/' + encodeURIComponent(id))
+  const navigate = useNavigate()
+  const directById = isObjectId(id)
+  const request = useRequest(directById ? '/products/' + encodeURIComponent(id) : '/products?category=All')
   const shortlist = useShortlist()
   const [gallery, setGallery] = useState({ id: null, index: 0 })
-  const { product, relatedProducts = [] } = request.data?.data || {}
+
+  let product = null
+  let relatedProducts = []
+  if (directById) {
+    product = request.data?.data?.product || null
+    relatedProducts = Array.isArray(request.data?.data?.relatedProducts) ? request.data.data.relatedProducts : []
+  } else if (Array.isArray(request.data?.data)) {
+    const allProducts = request.data.data
+    const targetSlug = decodeURIComponent(String(id || '')).trim().toLowerCase()
+    product = allProducts.find((item) => slugifyProduct(item.productName) === targetSlug)
+      || allProducts.find((item) => {
+        const base = slugifyProduct(item.productName)
+        return base && targetSlug === `${base}-${String(item._id || '').slice(-6).toLowerCase()}`
+      })
+      || null
+    if (product) {
+      relatedProducts = allProducts.filter((item) => item.category === product.category)
+    }
+  }
+
+  useEffect(() => {
+    if (!directById || !product?.productName) return
+    const cleanUrl = productPath(product)
+    if (cleanUrl !== '/product/' + encodeURIComponent(id)) {
+      navigate(cleanUrl, { replace: true })
+    }
+  }, [directById, id, navigate, product])
+
+  const productId = product?._id || id
   const related = relatedProducts.filter((item) => item._id !== product?._id).slice(0, 6)
   const images = [...new Set([product?.main_image, ...(Array.isArray(product?.images) ? product.images : [])].filter(Boolean))]
-  const active = gallery.id === id ? gallery.index : 0
+  const active = gallery.id === productId ? gallery.index : 0
   const technical = Array.isArray(product?.technical_specification)
     ? product.technical_specification.filter((item) => item?.key && item?.value)
     : []
@@ -270,7 +403,7 @@ export function ProductPage() {
     .filter((video) => video.youtubeId)
   const discount = product ? discountFor(product) : 0
   const isAdmin = shortlist.user?.role === 'Admin'
-  const canonicalProductUrl = productPath(id)
+  const canonicalProductUrl = product ? productPath(product) : productPath(id)
   const primaryImageUrl = images[0] ? assetUrl(images[0]) : undefined
   const productDescription = product
     ? `${product.productName} (${product.category}) by Ezytek Clean Pvt. Ltd. ${(product.description || product.specifications || '').replace(/\s+/g, ' ').trim()}`.slice(0, 160)
@@ -308,98 +441,112 @@ export function ProductPage() {
         <span aria-current="page">{product.productName}</span>
       </>}
     </nav>
-    <RequestState request={request} label="Loading equipment details…" />
+    <RequestState request={request} label="Loading equipment details…" skeleton={<ProductDetailSkeleton />} />
     {product && !request.error && <div className="public-detail-sections">
       <header className="public-detail-heading">
         <Link className="public-category-pill" to={catalogPath(product.category)}>{product.category}</Link>
         <h1>{product.productName}</h1>
       </header>
-      <div className="public-product-detail">
-        <div className="public-detail-column">
-          <section className="public-detail-gallery" aria-labelledby="product-images-heading">
-            <h2 id="product-images-heading">Images</h2>
-            <div className="public-detail-image">
-              <WebProductImage key={active} source={images[active]} alt={product.productName} priority />
-              {discount > 0 && (
-                <span className={'public-discount' + (isChristmasAutoWasher(product) ? ' is-xmas-discount' : '')}>
-                  {isChristmasAutoWasher(product) ? `🎄 Up to ${discount}% Off — Xmas Offer` : `Save ${discount}%`}
-                </span>
-              )}
+      {(() => {
+        const hasTechnical = technical.length > 0
+        const hasVideos = productVideos.length > 0
+        const inlineVideos = !hasTechnical && hasVideos
+        const fullWidthSpecs = !hasTechnical && !hasVideos
+        const videoOverviewCards = productVideos.map((video, index) => (
+          <article className="public-panel public-video-overview-card" key={video.key}>
+            <div className="public-video-overview-head">
+              <span className="public-video-overview-icon" aria-hidden="true"><Video size={18} /></span>
+              <h3>{productVideos.length > 1 ? `${product.productName} (${index + 1})` : product.productName}</h3>
             </div>
-            {images.length > 1 && <div className="public-thumbnails" role="group" aria-label="Product images">{images.map((source, index) =>
-              <button type="button" key={source} aria-label={'View image ' + (index + 1)} aria-pressed={index === active} onClick={() => setGallery({ id, index })}>
-                <WebProductImage source={source} alt="" />
-              </button>)}</div>}
-          </section>
-          {technical.length > 0 && <section className="public-panel public-equipment-specs" aria-labelledby="product-specifications-heading">
+            {video.description && <p className="public-video-overview-desc">{video.description}</p>}
+            <a
+              className="btn btn-secondary public-video-overview-btn"
+              href={'https://www.youtube.com/watch?v=' + video.youtubeId}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={'Watch ' + (video.description || product.productName) + ' video on YouTube'}
+            >
+              <Video size={16} aria-hidden="true" /> Watch video
+            </a>
+          </article>
+        ))
+        const specsSection = (className = '') => (
+          <section className={'public-panel public-equipment-specs' + (className ? ' ' + className : '')} aria-labelledby="product-specifications-heading">
             <h2 id="product-specifications-heading">Equipment specifications</h2>
             {product.specifications
               ? <p className="public-description">{product.specifications}</p>
               : <p className="public-muted">Equipment specifications are available on request.</p>}
-          </section>}
-        </div>
-        <div className="public-detail-column">
-          <section className="public-product-summary" aria-labelledby="product-description-heading">
-            <div className="public-detail-description">
-              <h2 id="product-description-heading">Description</h2>
-              {product.description
-                ? <p className="public-description">{product.description}</p>
-                : <p className="public-muted">Description unavailable.</p>}
-            </div>
-            <div className="public-detail-purchase">
-              <p className="public-price">{priceFor(product)}{discount > 0 && !isChristmasAutoWasher(product) && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
-              <ChristmasDetailCallout product={product} />
-              <p className="public-muted">{priced(product)
-                ? 'Taxes, delivery and installation are confirmed in your quotation.'
-                : 'Custom quotation tailored to your installation and operating requirements.'}</p>
-              <div className="public-actions">
-                <Link className="btn btn-primary" to={isAdmin ? adminProductPath(id) : quotePath(id)}>
-                  {isAdmin ? 'Update product' : 'Request a quotation'} <ArrowRight size={17} aria-hidden="true" />
-                </Link>
-                <SaveButton product={product} shortlist={shortlist} detail />
-              </div>
-              <p className="public-assurance"><Shield size={17} aria-hidden="true" /> Equipment selection advice, installation guidance &amp; after-sales support.</p>
-            </div>
           </section>
-          {technical.length > 0 ? (
-            <section className="public-technical-details" aria-labelledby="product-technical-heading">
-              <h2 id="product-technical-heading">Technical details</h2>
-              <dl className="public-specs">{technical.map(({ key, value }, index) =>
-                <div key={key + '-' + index}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
-            </section>
-          ) : (
-            <section className="public-panel public-equipment-specs" aria-labelledby="product-specifications-heading">
-              <h2 id="product-specifications-heading">Equipment specifications</h2>
-              {product.specifications
-                ? <p className="public-description">{product.specifications}</p>
-                : <p className="public-muted">Equipment specifications are available on request.</p>}
+        )
+
+        return <>
+          <div className="public-product-detail">
+            <div className="public-detail-column">
+              <section className="public-detail-gallery" aria-labelledby="product-images-heading">
+                <h2 id="product-images-heading">Images</h2>
+                <div className="public-detail-image">
+                  <WebProductImage key={active} source={images[active]} alt={product.productName} priority />
+                  {discount > 0 && (
+                    <span className={'public-discount' + (isChristmasAutoWasher(product) ? ' is-xmas-discount' : '')}>
+                      {isChristmasAutoWasher(product) ? `🎄 Up to ${discount}% Off — Xmas Offer` : `Save ${discount}%`}
+                    </span>
+                  )}
+                </div>
+                {images.length > 1 && <div className="public-thumbnails" role="group" aria-label="Product images">{images.map((source, index) =>
+                  <button type="button" key={source} aria-label={'View image ' + (index + 1)} aria-pressed={index === active} onClick={() => setGallery({ id: productId, index })}>
+                    <WebProductImage source={source} alt="" />
+                  </button>)}</div>}
+              </section>
+              {hasTechnical && specsSection()}
+              {inlineVideos && (
+                <section className="public-detail-videos" aria-labelledby="video-overview-heading">
+                  <h2 id="video-overview-heading">Video overview</h2>
+                  <div className="public-video-overview-stack">{videoOverviewCards}</div>
+                </section>
+              )}
+            </div>
+            <div className="public-detail-column">
+              <section className="public-product-summary" aria-labelledby="product-description-heading">
+                <div className="public-detail-description">
+                  <h2 id="product-description-heading">Description</h2>
+                  {product.description
+                    ? <p className="public-description">{product.description}</p>
+                    : <p className="public-muted">Description unavailable.</p>}
+                </div>
+                <div className="public-detail-purchase">
+                  <p className="public-price">{priceFor(product)}{discount > 0 && !isChristmasAutoWasher(product) && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
+                  <ChristmasDetailCallout product={product} />
+                  <p className="public-muted">{priced(product)
+                    ? 'Taxes, delivery and installation are confirmed in your quotation.'
+                    : 'Custom quotation tailored to your installation and operating requirements.'}</p>
+                  <div className="public-actions">
+                    <Link className="btn btn-primary" to={isAdmin ? adminProductPath(productId) : quotePath(productId)}>
+                      {isAdmin ? 'Update product' : 'Request a quotation'} <ArrowRight size={17} aria-hidden="true" />
+                    </Link>
+                    <SaveButton product={product} shortlist={shortlist} detail />
+                  </div>
+                  <p className="public-assurance"><Shield size={17} aria-hidden="true" /> Equipment selection advice, installation guidance &amp; after-sales support.</p>
+                </div>
+              </section>
+              {hasTechnical && (
+                <section className="public-technical-details" aria-labelledby="product-technical-heading">
+                  <h2 id="product-technical-heading">Technical details</h2>
+                  <dl className="public-specs">{technical.map(({ key, value }, index) =>
+                    <div key={key + '-' + index}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+                </section>
+              )}
+              {inlineVideos && specsSection()}
+            </div>
+            {fullWidthSpecs && specsSection('is-full-width')}
+          </div>
+          {hasTechnical && hasVideos && (
+            <section className="public-section" aria-labelledby="video-overview-heading">
+              <SectionHeading title="Video overview" />
+              <div className="public-video-overview-grid">{videoOverviewCards}</div>
             </section>
           )}
-        </div>
-      </div>
-      {productVideos.length > 0 && <section className="public-section" aria-labelledby="video-overview-heading">
-        <SectionHeading title="Video overview" />
-        <div className="public-video-overview-grid">
-          {productVideos.map((video, index) => (
-            <article className="public-panel public-video-overview-card" key={video.key}>
-              <div className="public-video-overview-head">
-                <span className="public-video-overview-icon" aria-hidden="true"><Video size={18} /></span>
-                <h3>{productVideos.length > 1 ? `${product.productName} (${index + 1})` : product.productName}</h3>
-              </div>
-              {video.description && <p className="public-video-overview-desc">{video.description}</p>}
-              <a
-                className="btn btn-secondary public-video-overview-btn"
-                href={'https://www.youtube.com/watch?v=' + video.youtubeId}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={'Watch ' + (video.description || product.productName) + ' video on YouTube'}
-              >
-                <Video size={16} aria-hidden="true" /> Watch video
-              </a>
-            </article>
-          ))}
-        </div>
-      </section>}
+        </>
+      })()}
       {related.length > 0 && <section className="public-section">
         <SectionHeading title="Similar equipment" link="View category" to={catalogPath(product.category)} />
         <ProductGrid products={related} shortlist={shortlist} compact />
@@ -423,7 +570,7 @@ export function QuotePage() {
   const product = request.data?.data
   if (status === 'ready' && !user) return <Navigate replace to="/login" state={{ from: quotePath(id) }} />
   return <section className="container public-page">
-    <Link className="public-inline" to={productPath(id)}><ArrowLeft size={17} aria-hidden="true" /> Back to product</Link>
+    <Link className="public-inline" to={product ? productPath(product) : productPath(id)}><ArrowLeft size={17} aria-hidden="true" /> Back to product</Link>
     <h1>Request a quotation</h1>
     {master && <Empty title="Sign in with a customer account to request a quotation" />}
     <RequestState request={{ ...request, loading: status === 'loading' || request.loading }} label="Preparing quotation form…" />
@@ -1016,7 +1163,7 @@ function CategoryRow({ name, products, shortlist, groupIndex = 0 }) {
         const discount = discountFor(product)
         const xmasOffer = isChristmasAutoWasher(product)
         return <article className={'public-product' + (xmasOffer ? ' is-xmas-offer' : '')} key={product._id} style={{ '--stagger': index }}>
-          <Link className="public-product-image" to={productPath(product._id)} tabIndex={-1} aria-hidden="true">
+          <Link className="public-product-image" to={productPath(product)} tabIndex={-1} aria-hidden="true">
             <WebProductImage source={product.main_image} alt="" />
           </Link>
           {discount > 0 && (
@@ -1029,7 +1176,7 @@ function CategoryRow({ name, products, shortlist, groupIndex = 0 }) {
             <h4 className="public-product-title">{product.productName}</h4>
             <p className="public-price">{priceFor(product)}{discount > 0 && !xmasOffer && product.price != null && <del>{money.format(Number(product.price))}</del>}</p>
             <ChristmasPriceNote product={product} />
-            <Link className="btn btn-primary public-card-cta" to={productPath(product._id)} aria-label={'View details for ' + product.productName}>
+            <Link className="btn btn-primary public-card-cta" to={productPath(product)} aria-label={'View details for ' + product.productName}>
               View Details
             </Link>
           </div>
@@ -1143,19 +1290,18 @@ function ContactLinks() {
 }
 
 export function HomePage() {
-  const request = useRequest('/')
+  const request = useRequest('/products?category=All')
   const shortlist = useShortlist()
   useSeo({
-    title: 'Ezytek Clean | Automatic Car Wash Machine & Touchless Car Wash Equipment Manufacturer',
-    description: 'Ezytek Clean Pvt. Ltd. (Est. 2012) is an Indian manufacturer and exporter of Non-Contact Car Wash Machines, Touchless Car Wash Equipment, Automatic Car Wash Systems, High Pressure Water Compressors, and Industrial Washing Plants.',
+    title: 'Ezytek Clean | Automatic Car Washing Plant & Industrial Cleaning Equipment Manufacturer',
+    description: 'Ezytek Clean Pvt. Ltd. (Est. 2012) is a leading Indian manufacturer and exporter of Automatic Car Washing Plants, Touchless Car Wash Machines, High Pressure Washers, Floor Scrubbers, and Industrial Cleaning Equipment.',
     canonical: '/',
     jsonLd: [faqSchema(homeFaqs)],
   })
-  const names = request.data?.categories || []
-  const productGroups = request.data?.data || []
-  const groups = names.map((name, index) => ({
+  const allProducts = Array.isArray(request.data?.data) ? request.data.data : []
+  const groups = PRODUCT_CATEGORIES.map((name) => ({
     name,
-    products: Array.isArray(productGroups[index]) ? productGroups[index] : [],
+    products: allProducts.filter((product) => product.category === name),
   })).filter(({ products }) => products.length > 0)
 
   return <>
@@ -1189,7 +1335,7 @@ export function HomePage() {
           <span>Search pressure washers, car wash plants…</span>
           <SlidersHorizontal size={16} aria-hidden="true" />
         </Link>
-        <RequestState request={request} label="Loading equipment…" />
+        <RequestState request={request} label="Loading equipment…" skeleton={<HomeCatalogSkeleton />} />
         {groups.map(({ name, products }, index) => (
           <CategoryRow key={name} name={name} products={products} shortlist={shortlist} groupIndex={index} />
         ))}
@@ -1405,7 +1551,7 @@ export function WorkProofPage() {
     <header className="public-page-heading"><h1>See our equipment at work</h1>
       <p>Watch washing systems, pressure equipment demonstrations &amp; customer installations.</p>
     </header>
-    <RequestState request={request} label="Loading work videos…" />
+    <RequestState request={request} label="Loading work videos…" skeleton={<WorkProofSkeleton />} />
     {!request.loading && !request.error && (videos.length ? <div className="public-videos">
       {videos.map((video) => <article className="public-video" key={video._id}>
         <a className="public-video-preview" href={'https://www.youtube.com/watch?v=' + video.youtubeId} target="_blank" rel="noopener noreferrer"
@@ -1417,7 +1563,7 @@ export function WorkProofPage() {
           <h2>{video.title || 'Work proof video'}</h2>
           {video.description && <p>{video.description}</p>}
           {video.productId && (
-            <Link className="public-inline" to={productPath(video.productId)}>
+            <Link className="public-inline" to={productPath(video.title ? { _id: video.productId, productName: video.title } : video.productId)}>
               View equipment <ArrowRight size={14} aria-hidden="true" />
             </Link>
           )}

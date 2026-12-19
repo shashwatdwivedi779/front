@@ -8,7 +8,7 @@ import { applyChristmasDiscount, isChristmasAutoWasher } from './christmas'
 import { useAuth, useToast } from './context'
 import { useSeo } from './seo'
 import { Failure, Loading } from './shared'
-import { useRequest } from './useRequest'
+import { invalidateCache, useRequest } from './useRequest'
 import './admin.css'
 
 const navigation = [
@@ -272,12 +272,40 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function cleanProductCopy(raw) {
+  if (typeof raw !== 'string') return ''
+  return raw
+    // Remove zero-width & invisible formatting characters
+    .replace(/[\u200B-\u200D\uFEFF\uFE0E\uFE0F]/g, '')
+    // Remove emojis & pictographic symbols
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    // Strip markdown heading prefixes like ### Heading
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
+    // Convert markdown/special bullet symbols at line starts to clean plain hyphens
+    .replace(/^[ \t]*(?:[•▪▫●○◆◇➤➢➔►★☆✓✔☑✦✧❖]+|\*(?!\*))[ \t]+/gm, '- ')
+    // Strip markdown bold/italic/strikethrough/inline code wrappers
+    .replace(/\*\*(.*?)\*\*/gs, '$1')
+    .replace(/__(.*?)__/gs, '$1')
+    .replace(/~~(.*?)~~/gs, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    // Remove any remaining stray markdown hashes/asterisks/bullets
+    .replace(/(^|\s)[#*]{2,}(?=\s|$)/g, '$1')
+    .replace(/[•▪▫●○◆◇➤➢➔►★☆✓✔☑✦✧❖]+/g, ' ')
+    // Normalize horizontal whitespace & excessive blank lines
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 function ProductForm({ product }) {
   const navigate = useNavigate()
   const toast = useToast()
   const [category, setCategory] = useState(product?.category ?? PRODUCT_CATEGORIES[0])
   const [price, setPrice] = useState(String(product?.price ?? ''))
   const [discount, setDiscount] = useState(String(product?.discount ?? 0))
+  const [descriptionText, setDescriptionText] = useState(product?.description ?? '')
+  const [specificationsText, setSpecificationsText] = useState(product?.specifications ?? '')
   const [specs, setSpecs] = useState(() => (product?.technical_specification ?? []).map((spec, id) => ({ ...spec, id })))
   const [videos, setVideos] = useState(() => (product?.videos ?? []).map((vid, id) => ({
     youtubeUrl: vid.youtubeUrl || '',
@@ -354,6 +382,24 @@ function ProductForm({ product }) {
     setVideos((items) => items.map((item) => item.id === id ? { ...item, [field]: value } : item))
   }
 
+  function handleCleanPaste(setter) {
+    return (event) => {
+      const pasted = event.clipboardData?.getData('text/plain')
+      if (!pasted) return
+      event.preventDefault()
+      const cleaned = cleanProductCopy(pasted)
+      const target = event.currentTarget
+      const start = target.selectionStart ?? target.value.length
+      const end = target.selectionEnd ?? target.value.length
+      const next = target.value.slice(0, start) + cleaned + target.value.slice(end)
+      setter(next)
+      window.requestAnimationFrame(() => {
+        const cursor = start + cleaned.length
+        target.setSelectionRange(cursor, cursor)
+      })
+    }
+  }
+
   async function submit(event) {
     event.preventDefault()
     if (busy) return
@@ -361,16 +407,16 @@ function ProductForm({ product }) {
     const form = event.currentTarget
     const fields = new FormData(form)
     const body = new FormData()
-    const rawDetails = specs.map(({ key, value }) => ({ key: key.trim(), value: value.trim() }))
+    const rawDetails = specs.map(({ key, value }) => ({ key: cleanProductCopy(key), value: cleanProductCopy(value) }))
     const details = isConsumable
       ? rawDetails.filter(({ key, value }) => key || value)
       : rawDetails
     const rawVideos = videos
-      .map(({ youtubeUrl, description }) => ({ youtubeUrl: youtubeUrl.trim(), description: description.trim() }))
+      .map(({ youtubeUrl, description }) => ({ youtubeUrl: youtubeUrl.trim(), description: cleanProductCopy(description) }))
       .filter(({ youtubeUrl, description }) => youtubeUrl || description)
     const name = fields.get('productName').trim()
-    const description = fields.get('description').trim()
-    const specifications = fields.get('specifications').trim()
+    const description = cleanProductCopy(descriptionText)
+    const specifications = cleanProductCopy(specificationsText)
     const main = mainFile
     const gallery = galleryFiles
 
@@ -419,6 +465,8 @@ function ProductForm({ product }) {
     try {
       const path = product ? `/master/update/${encodeURIComponent(product._id)}` : '/master/upload'
       await api(path, { method: product ? 'PUT' : 'POST', body })
+      invalidateCache('/products')
+      invalidateCache('/workproof')
       toast(product ? 'Product updated.' : 'Product published.')
       navigate('/admin/products')
     } catch (failure) {
@@ -439,8 +487,14 @@ function ProductForm({ product }) {
         </>}
       </div>
       <p className="admin-price">{priced ? `Final price ${finalPrice === null ? '—' : money(finalPrice)}` : 'Price on request'}</p>
-      <label className="form-field">Description<textarea name="description" rows="4" defaultValue={product?.description} minLength={10} maxLength={5000} required /></label>
-      <label className="form-field">Specifications<textarea name="specifications" rows="3" defaultValue={product?.specifications} minLength={10} maxLength={5000} required /></label>
+      <label className="form-field">Description
+        <textarea name="description" rows="4" value={descriptionText} onChange={(event) => setDescriptionText(event.target.value)} onPaste={handleCleanPaste(setDescriptionText)} minLength={10} maxLength={5000} required />
+        <small className="muted">Pasted formatting symbols (###, **, emojis, special bullets) are automatically cleaned.</small>
+      </label>
+      <label className="form-field">Specifications
+        <textarea name="specifications" rows="3" value={specificationsText} onChange={(event) => setSpecificationsText(event.target.value)} onPaste={handleCleanPaste(setSpecificationsText)} minLength={10} maxLength={5000} required />
+        <small className="muted">Pasted formatting symbols (###, **, emojis, special bullets) are automatically cleaned.</small>
+      </label>
       <fieldset className="admin-specs">
         <legend>Technical specifications{isConsumable ? ' (optional for Consumable Items)' : ''}</legend>
         {isConsumable && specs.length === 0 && (
@@ -718,6 +772,7 @@ export function AdminWorkProof() {
     setBusy('publish')
     try {
       await api('/master/workproof', { method: 'POST', body: { title, youtubeUrl: url, description } })
+      invalidateCache('/workproof')
       form.reset()
       result.retry()
       toast('Work proof published.')
@@ -734,6 +789,7 @@ export function AdminWorkProof() {
     setBusy(id)
     try {
       await api(`/master/workproof/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      invalidateCache('/workproof')
       setConfirming(null)
       result.retry()
       toast('Work proof removed.')
@@ -781,37 +837,92 @@ export function AdminWorkProof() {
   )
 }
 
+function complaintRef(id) {
+  return id ? `SRV-${String(id).slice(-6).toUpperCase()}` : '—'
+}
+
 export function AdminComplaints() {
   const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('All')
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
-  const result = useRequest(`/master/complaints?page=${page}&limit=10`)
+  const result = useRequest(`/master/complaints?page=${page}&limit=20`)
 
   return (
     <>
-      <Heading title="Customer Complaints" />
+      <Heading title="Service Complaints Dashboard" />
       <AdminData result={result}>
-        {({ complaints = [], pagination }) => (
-          <>
-            {complaints.length ? <div className="admin-card admin-list">
-              {complaints.map((complaint) => (
-                <Link className="admin-row admin-linked-row" key={complaint._id} to={`/admin/complaints/${encodeURIComponent(complaint._id)}`}>
-                  <div className="admin-row-label">
-                    <strong>{complaint.complaintType}</strong>
-                    <small>{complaint.userId?.userName || complaint.userId?.email || complaint.productName || date(complaint.createdAt)}</small>
-                  </div>
-                  <Badge status={complaint.status} />
-                </Link>
-              ))}
-            </div> : <Empty>No complaints found.</Empty>}
-            {Boolean(pagination && (pagination.hasPrevPage || pagination.hasNextPage)) && (
-              <nav className="admin-pagination" aria-label="Complaints pages">
-                <button className="btn btn-secondary" type="button" disabled={!pagination.hasPrevPage} onClick={() => setParams({ page: String(pagination.currentPage - 1) })}>Previous</button>
-                <span>Page {pagination.currentPage} of {Math.max(1, pagination.totalPages)}</span>
-                <button className="btn btn-secondary" type="button" disabled={!pagination.hasNextPage} onClick={() => setParams({ page: String(pagination.currentPage + 1) })}>Next</button>
-              </nav>
-            )}
-          </>
-        )}
+        {({ complaints = [], pagination }) => {
+          const total = pagination?.totalComplaints ?? complaints.length
+          const pending = complaints.filter((c) => ['Pending', 'Under Review'].includes(c.status)).length
+          const inProgress = complaints.filter((c) => c.status === 'In Progress').length
+          const resolved = complaints.filter((c) => c.status === 'Resolved').length
+
+          const filtered = complaints.filter((complaint) => {
+            if (statusFilter !== 'All' && complaint.status !== statusFilter) return false
+            if (!search.trim()) return true
+            return matches(
+              search,
+              complaintRef(complaint._id),
+              complaint.complaintType,
+              complaint.userId?.userName,
+              complaint.userId?.email,
+              complaint.userId?.city,
+              complaint.productName,
+              complaint.productCategory,
+              complaint.quotationId,
+              complaint.description,
+            )
+          })
+
+          return (
+            <>
+              <div className="admin-metrics">
+                <div className="admin-card admin-metric"><strong>{total}</strong><span>Total tickets</span></div>
+                <div className="admin-card admin-metric"><strong>{pending}</strong><span>Pending / Review</span></div>
+                <div className="admin-card admin-metric"><strong>{inProgress}</strong><span>In Progress</span></div>
+                <div className="admin-card admin-metric"><strong>{resolved}</strong><span>Resolved</span></div>
+              </div>
+              <div className="admin-complaint-tools">
+                <Search label="Search service tickets" value={search} change={setSearch} />
+                <div className="filter-pills" aria-label="Filter complaints by status">
+                  {['All', ...complaintStatuses].map((status) => (
+                    <button key={status} type="button" aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>
+                      {status}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {filtered.length ? <div className="admin-records">
+                {filtered.map((complaint) => (
+                  <Link className="admin-card admin-record admin-complaint-card" key={complaint._id} to={`/admin/complaints/${encodeURIComponent(complaint._id)}`}>
+                    <div className="admin-record-head">
+                      <div>
+                        <span className="admin-ticket-ref">{complaintRef(complaint._id)}</span>
+                        <h2>{complaint.complaintType}</h2>
+                        <p>{complaint.userId?.userName || complaint.userId?.email || 'Customer'}{complaint.userId?.city ? ` · ${complaint.userId.city}` : ''} · {date(complaint.createdAt)}</p>
+                      </div>
+                      <Badge status={complaint.status} />
+                    </div>
+                    <p className="admin-record-text">{complaint.description}</p>
+                    <dl className="admin-details">
+                      {complaint.productCategory && <Detail label="Category">{complaint.productCategory}</Detail>}
+                      {complaint.productName && <Detail label="Product">{complaint.productName}</Detail>}
+                      {complaint.quotationId && <Detail label="Product Number">{complaint.quotationId}</Detail>}
+                    </dl>
+                  </Link>
+                ))}
+              </div> : <Empty>No matching service complaints found.</Empty>}
+              {Boolean(pagination && (pagination.hasPrevPage || pagination.hasNextPage)) && (
+                <nav className="admin-pagination" aria-label="Complaints pages">
+                  <button className="btn btn-secondary" type="button" disabled={!pagination.hasPrevPage} onClick={() => setParams({ page: String(pagination.currentPage - 1) })}>Previous</button>
+                  <span>Page {pagination.currentPage} of {Math.max(1, pagination.totalPages)}</span>
+                  <button className="btn btn-secondary" type="button" disabled={!pagination.hasNextPage} onClick={() => setParams({ page: String(pagination.currentPage + 1) })}>Next</button>
+                </nav>
+              )}
+            </>
+          )
+        }}
       </AdminData>
     </>
   )
@@ -824,7 +935,7 @@ export function AdminComplaintDetail() {
 
   return (
     <>
-      <Heading title="Complaint Details" action={<Link className="btn btn-secondary" to="/admin/complaints">Back to Complaints</Link>} />
+      <Heading title="Service Complaint Details" action={<Link className="btn btn-secondary" to="/admin/complaints">Back to Complaints</Link>} />
       {validId ? <AdminData result={result}>
         {({ complaint }) => complaint ? <ComplaintRecord key={id} complaint={complaint} /> : <Empty>Complaint not found.</Empty>}
       </AdminData> : <Empty>Invalid complaint ID.</Empty>}
@@ -861,8 +972,18 @@ function ComplaintRecord({ complaint }) {
 
   return (
     <article className="admin-card admin-record">
-      <div className="admin-record-head"><h2>{complaint.complaintType}</h2><Badge status={complaint.status} /></div>
-      <p className="admin-record-text">{complaint.description}</p>
+      <div className="admin-record-head">
+        <div>
+          <span className="admin-ticket-ref">{complaintRef(complaint._id)}</span>
+          <h2>{complaint.complaintType}</h2>
+          <p>Submitted on {date(complaint.createdAt)}</p>
+        </div>
+        <Badge status={complaint.status} />
+      </div>
+      <div className="admin-complaint-desc-box">
+        <strong>Reported Issue</strong>
+        <p className="admin-record-text">{complaint.description}</p>
+      </div>
       <dl className="admin-details">
         <Detail label="Customer">{customer?.userName}</Detail>
         <Detail label="Email">{customer?.email}</Detail>
@@ -870,10 +991,17 @@ function ComplaintRecord({ complaint }) {
         <Detail label="Submitted">{date(complaint.createdAt)}</Detail>
         {complaint.productCategory && <Detail label="Product category">{complaint.productCategory}</Detail>}
         {complaint.productName && <Detail label="Product">{complaint.productName}</Detail>}
-        {complaint.quotationId && <Detail label="Quotation ID">{complaint.quotationId}</Detail>}
+        {complaint.quotationId && <Detail label="Product Number">{complaint.quotationId}</Detail>}
       </dl>
+      {customer?.email && (
+        <div className="admin-actions">
+          <a className="btn btn-secondary" href={`mailto:${customer.email}?subject=${encodeURIComponent(`Service Ticket ${complaintRef(complaint._id)} Update - Ezytek Clean`)}`}>
+            Email customer
+          </a>
+        </div>
+      )}
       <form className="admin-form admin-inline-form" onSubmit={submit}>
-        <StatusField label="Update status" value={status} change={setStatus} options={complaintStatuses} disabled={busy} />
+        <StatusField label="Update ticket status" value={status} change={setStatus} options={complaintStatuses} disabled={busy} />
         {error && <p className="admin-error" role="alert">{error}</p>}
         <div><button className="btn btn-primary" disabled={busy || status === complaint.status}>{busy ? 'Saving…' : 'Save status'}</button></div>
       </form>

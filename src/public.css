@@ -1083,6 +1083,27 @@
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 14px;
 }
+.public-detail-videos {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.public-detail-videos > h2 {
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--navy);
+  background: var(--light-blue);
+  font-size: 1.12rem;
+}
+.public-video-overview-stack {
+  display: grid;
+  gap: 12px;
+}
+.public-equipment-specs.is-full-width {
+  grid-column: 1 / -1;
+}
 .public-video-overview-card {
   display: flex;
   flex-direction: column;
@@ -1145,13 +1166,14 @@
   .public-product-strip { grid-auto-columns: calc((100% - 20px) / 3); }
   .public-product-detail {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'gallery' 'description' 'equipment' 'technical';
+    grid-template-areas: 'gallery' 'description' 'equipment' 'technical' 'videos';
   }
   .public-detail-column { display: contents; }
   .public-detail-gallery { grid-area: gallery; }
   .public-product-summary { grid-area: description; min-height: 0; }
   .public-equipment-specs { grid-area: equipment; }
   .public-technical-details { grid-area: technical; }
+  .public-detail-videos { grid-area: videos; }
 }
 @media (max-width: 600px) {
   .public-home,
@@ -1998,5 +2020,90 @@
   .public-video:hover .public-video-preview span {
     transform: scale(1.12);
     box-shadow: 0 6px 16px rgb(21 101 192 / 40%);
+  }
+}
+
+
+/* ─── YouTube / Flipkart-style Shimmer Skeleton Loaders ───────────────────── */
+@keyframes ezytek-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skel-box,
+.skel-line {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e8eef5 25%, #f4f7fb 50%, #e8eef5 75%);
+  background-size: 200% 100%;
+  animation: ezytek-shimmer 1.35s ease-in-out infinite;
+}
+.skel-card {
+  pointer-events: none;
+  box-shadow: none;
+}
+.skel-body {
+  display: grid;
+  gap: 8px;
+}
+.skel-pill { border-radius: 999px; }
+.skel-btn { border-radius: 8px; margin-top: 6px; }
+.skel-mt { margin-top: 10px; }
+.skel-h-10 { height: 10px; }
+.skel-h-12 { height: 12px; }
+.skel-h-14 { height: 14px; }
+.skel-h-16 { height: 16px; }
+.skel-h-18 { height: 18px; }
+.skel-h-20 { height: 20px; }
+.skel-h-22 { height: 22px; }
+.skel-h-24 { height: 24px; }
+.skel-h-26 { height: 26px; }
+.skel-h-30 { height: 30px; }
+.skel-h-34 { height: 34px; }
+.skel-h-42 { height: 42px; }
+.skel-w-40 { width: 40%; }
+.skel-w-45 { width: 45%; }
+.skel-w-60 { width: 60%; }
+.skel-w-75 { width: 75%; }
+.skel-w-80 { width: 80%; }
+.skel-w-85 { width: 85%; }
+.skel-w-95 { width: 95%; }
+.skel-w-100 { width: 100%; }
+.skel-w-120 { width: 120px; }
+.skel-w-140 { width: 140px; }
+.skel-w-180 { width: 180px; }
+.skel-home-groups {
+  display: grid;
+  gap: 24px;
+}
+.skel-detail-box {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+.skel-detail-img {
+  width: 100%;
+  height: clamp(220px, 24vw, 300px);
+  border-radius: 10px;
+}
+.skel-thumbs {
+  display: flex;
+  gap: 8px;
+}
+.skel-thumb {
+  width: 64px;
+  height: 52px;
+  border-radius: 8px;
+}
+.skel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel-box,
+  .skel-line {
+    animation: none;
+    background: #e8eef5;
   }
 }

@@ -24,3 +24,24 @@ export function whatsappUrl(phone = SALES_PHONES[0].whatsapp, message = '') {
   const number = digits.length === 10 ? '91' + digits : digits
   return 'https://wa.me/' + number + (message ? '?text=' + encodeURIComponent(message) : '')
 }
+
+export function slugifyProduct(name) {
+  return String(name || '')
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+export function productSlugPath(productOrId) {
+  if (!productOrId) return '/catalog'
+  if (typeof productOrId === 'string') return '/product/' + encodeURIComponent(productOrId)
+  const slug = slugifyProduct(productOrId.productName)
+  if (slug) return '/product/' + encodeURIComponent(slug)
+  return '/product/' + encodeURIComponent(productOrId._id || '')
+}
+
+export function isObjectId(value) {
+  return typeof value === 'string' && /^[a-f\d]{24}$/i.test(value.trim())
+}

@@ -650,3 +650,44 @@
     justify-self: start;
   }
 }
+
+
+/* ─── Admin Service Complaints Dashboard ──────────────────────────────────── */
+.admin-complaint-tools {
+  display: grid;
+  gap: 10px;
+}
+.admin-complaint-card {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.admin-complaint-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 18px rgb(16 42 67 / 7%);
+}
+.admin-ticket-ref {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--primary);
+  background: var(--light-blue);
+}
+.admin-complaint-desc-box {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.admin-complaint-desc-box > strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+}

@@ -27,7 +27,19 @@ const PRODUCT_CATEGORIES = [
   'Steam Cleaner',
   'ABC Setup',
   'Accessories',
+  'Sweeper & Scrubber',
+  'Consumable Items',
+  'Other',
 ]
+
+function slugifyProduct(name) {
+  return String(name || '')
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
 
 const NOINDEX_PREFIXES = ['/admin', '/account', '/login', '/saved', '/quotes', '/orders', '/complaints', '/quote/']
 
@@ -80,9 +92,10 @@ async function buildDynamicSitemap() {
       const products = Array.isArray(payload?.data) ? payload.data : []
       for (const product of products) {
         if (!product?._id) continue
+        const slug = slugifyProduct(product.productName)
         const lastmod = product.updatedAt ? new Date(product.updatedAt).toISOString().slice(0, 10) : null
         productEntries.push({
-          path: '/product/' + encodeURIComponent(product._id),
+          path: '/product/' + encodeURIComponent(slug || product._id),
           changefreq: 'weekly',
           priority: '0.8',
           lastmod,
@@ -207,7 +220,7 @@ app.get('/{*path}', (req, res, next) => {
   if (!html) return res.sendFile(indexPath)
   res.set({
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': 'no-cache',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
   })
   return res.send(html)
 })

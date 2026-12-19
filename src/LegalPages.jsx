@@ -8,7 +8,7 @@ const companyContact = {
   address: '27, 28, 29/39, Amrit Steel Compound, South Side G.T. Road Industrial Area, Ghaziabad, Uttar Pradesh – 201001, India.',
   email: 'info@ezytekclean.com',
   phones: SALES_PHONES,
-  website: 'https://ezytekclean.com',
+  website: 'https://ezytekglobal.com',
 }
 
 function LegalHeader({ badge, icon: Icon, title, subtitle, updated = '6 December 2026', switchLabel, switchTo }) {

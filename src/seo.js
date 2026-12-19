@@ -22,7 +22,7 @@ export function organizationSchema() {
     logo: `${SITE_ORIGIN}/assets/brand/logo_op.webp`,
     image: DEFAULT_OG_IMAGE,
     foundingDate: '2012',
-    description: 'Manufacturer and exporter of Automatic Car Wash Machines, Non-Contact Touchless Car Wash Equipment, High Pressure Water Compressors, Vacuum Cleaners, Plunger Pumps, and Heavy Vehicle Washing Plants.',
+    description: 'Leading Indian manufacturer and exporter of Automatic Car Washing Plants, Touchless Car Wash Machines, High Pressure Washers, Floor Scrubbers, Vacuum Cleaners, Plunger Pumps, and Heavy Vehicle Washing Plants.',
     email: 'info@ezytekclean.com',
     telephone: '+91-9217175025',
     address: {
@@ -50,7 +50,7 @@ export function organizationSchema() {
       },
     ],
     sameAs: [
-      'https://ezytek.in/',
+      'https://ezytekglobal.com/',
       'https://ezytekclean.com/',
     ],
   }
