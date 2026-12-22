@@ -1,4 +1,11 @@
 export const QUOTE_STATUSES = ['Pending', 'Contacted', 'Approved', 'Rejected', 'Completed']
+export const PRICE_ON_REQUEST_CATEGORIES = [
+  'Automatic Car Washer',
+  'Heavy Vehicle Washing Plant',
+]
+export function isPriceOnRequestCategory(category) {
+  return PRICE_ON_REQUEST_CATEGORIES.includes(category)
+}
 export const PRODUCT_CATEGORIES = [
   'Automatic Car Washer',
   'High Pressure Washer',

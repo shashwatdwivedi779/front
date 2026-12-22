@@ -8,7 +8,8 @@ import './christmas.css'
 // SINGLE SWITCH TO ENABLE / DISABLE THE ENTIRE CHRISTMAS THEME & 20% OFFER
 // Set CHRISTMAS_THEME_ENABLED = false after Christmas to revert instantly.
 // ============================================================================
-export const CHRISTMAS_THEME_ENABLED = true
+const IS_DESKTOP_APP = typeof window !== 'undefined' && Boolean(window.ezytekDesktop?.isDesktop)
+export const CHRISTMAS_THEME_ENABLED = !IS_DESKTOP_APP
 export const CHRISTMAS_AUTO_WASHER_DISCOUNT = 20
 
 const automaticWasherCategory = PRODUCT_CATEGORIES[0] // 'Automatic Car Washer'

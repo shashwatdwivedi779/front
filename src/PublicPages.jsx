@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, assetUrl } from './api'
-import { isObjectId, PRODUCT_CATEGORIES, productSlugPath, SALES_PHONES, slugifyProduct, whatsappUrl } from './catalog'
+import { isObjectId, isPriceOnRequestCategory, PRODUCT_CATEGORIES, productSlugPath, SALES_PHONES, slugifyProduct, whatsappUrl } from './catalog'
 import {
   applyChristmasDiscount,
   CHRISTMAS_AUTO_WASHER_DISCOUNT,
@@ -35,7 +35,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phonePattern = /^\+?[0-9\s()-]{7,20}$/
 
 function priced(product) {
-  return product.category !== automaticWasher && product.finalPrice != null &&
+  return !isPriceOnRequestCategory(product.category) && product.finalPrice != null &&
     product.finalPrice !== '' && Number.isFinite(Number(product.finalPrice))
 }
 
@@ -448,10 +448,23 @@ export function ProductPage() {
         <h1>{product.productName}</h1>
       </header>
       {(() => {
+        const specsText = typeof product.specifications === 'string' ? product.specifications.trim() : ''
+        const hasSpecs = specsText.length > 0
         const hasTechnical = technical.length > 0
         const hasVideos = productVideos.length > 0
-        const inlineVideos = !hasTechnical && hasVideos
-        const fullWidthSpecs = !hasTechnical && !hasVideos
+
+        // Smart balanced placement for all combinations of (Specs, Technical, Videos)
+        // Left column holds Gallery + optional secondary card; Right column holds Summary + optional secondary card
+        const specsInLeft = hasSpecs && hasTechnical
+        const specsInRight = hasSpecs && !hasTechnical && hasVideos
+        const specsFullWidth = hasSpecs && !hasTechnical && !hasVideos
+
+        const technicalInRight = hasTechnical && (hasSpecs || hasVideos)
+        const technicalFullWidth = hasTechnical && !hasSpecs && !hasVideos
+
+        const videosInLeft = hasVideos && (hasSpecs !== hasTechnical) // pairs with whichever single spec section exists
+        const videosBelowGrid = hasVideos && !videosInLeft
+
         const videoOverviewCards = productVideos.map((video, index) => (
           <article className="public-panel public-video-overview-card" key={video.key}>
             <div className="public-video-overview-head">
@@ -473,9 +486,14 @@ export function ProductPage() {
         const specsSection = (className = '') => (
           <section className={'public-panel public-equipment-specs' + (className ? ' ' + className : '')} aria-labelledby="product-specifications-heading">
             <h2 id="product-specifications-heading">Equipment specifications</h2>
-            {product.specifications
-              ? <p className="public-description">{product.specifications}</p>
-              : <p className="public-muted">Equipment specifications are available on request.</p>}
+            <p className="public-description">{specsText}</p>
+          </section>
+        )
+        const technicalSection = (className = '') => (
+          <section className={'public-technical-details' + (className ? ' ' + className : '')} aria-labelledby="product-technical-heading">
+            <h2 id="product-technical-heading">Technical details</h2>
+            <dl className="public-specs">{technical.map(({ key, value }, index) =>
+              <div key={key + '-' + index}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
           </section>
         )
 
@@ -497,8 +515,8 @@ export function ProductPage() {
                     <WebProductImage source={source} alt="" />
                   </button>)}</div>}
               </section>
-              {hasTechnical && specsSection()}
-              {inlineVideos && (
+              {specsInLeft && specsSection()}
+              {videosInLeft && (
                 <section className="public-detail-videos" aria-labelledby="video-overview-heading">
                   <h2 id="video-overview-heading">Video overview</h2>
                   <div className="public-video-overview-stack">{videoOverviewCards}</div>
@@ -528,18 +546,13 @@ export function ProductPage() {
                   <p className="public-assurance"><Shield size={17} aria-hidden="true" /> Equipment selection advice, installation guidance &amp; after-sales support.</p>
                 </div>
               </section>
-              {hasTechnical && (
-                <section className="public-technical-details" aria-labelledby="product-technical-heading">
-                  <h2 id="product-technical-heading">Technical details</h2>
-                  <dl className="public-specs">{technical.map(({ key, value }, index) =>
-                    <div key={key + '-' + index}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
-                </section>
-              )}
-              {inlineVideos && specsSection()}
+              {technicalInRight && technicalSection()}
+              {specsInRight && specsSection()}
             </div>
-            {fullWidthSpecs && specsSection('is-full-width')}
+            {specsFullWidth && specsSection('is-full-width')}
+            {technicalFullWidth && technicalSection('is-full-width')}
           </div>
-          {hasTechnical && hasVideos && (
+          {videosBelowGrid && (
             <section className="public-section" aria-labelledby="video-overview-heading">
               <SectionHeading title="Video overview" />
               <div className="public-video-overview-grid">{videoOverviewCards}</div>

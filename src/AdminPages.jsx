@@ -3,7 +3,7 @@ import { ClipboardList, ImagePlus, LayoutDashboard, Package, Pencil, Trash2, Use
 import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { SignOutButton } from './AccountPages'
 import { api, assetUrl } from './api'
-import { PRODUCT_CATEGORIES, QUOTE_STATUSES } from './catalog'
+import { isPriceOnRequestCategory, PRODUCT_CATEGORIES, QUOTE_STATUSES } from './catalog'
 import { applyChristmasDiscount, isChristmasAutoWasher } from './christmas'
 import { useAuth, useToast } from './context'
 import { useSeo } from './seo'
@@ -20,8 +20,6 @@ const navigation = [
   ['/admin/workproof', 'Work Proof', Video],
 ]
 
-const priceOnRequest = 'Automatic Car Washer'
-const optionalTechSpecCategory = 'Consumable Items'
 const complaintStatuses = ['Pending', 'Under Review', 'In Progress', 'Resolved', 'Rejected']
 const imageTypes = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
@@ -196,7 +194,7 @@ export function AdminProducts() {
 }
 
 function ProductCard({ product }) {
-  const priced = product.category !== priceOnRequest
+  const priced = !isPriceOnRequestCategory(product.category)
   const xmasOffer = isChristmasAutoWasher(product)
   const discount = applyChristmasDiscount(product, priced && product.discount > 0 ? Number(product.discount) : 0)
   const showDiscount = discount > 0
@@ -320,8 +318,7 @@ function ProductForm({ product }) {
   const galleryInputRef = useRef(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const priced = category !== priceOnRequest
-  const isConsumable = category === optionalTechSpecCategory
+  const priced = !isPriceOnRequestCategory(category)
   const finalPrice = priced ? finalPriceFor(product, price, discount) : null
 
   useEffect(() => {
@@ -408,9 +405,7 @@ function ProductForm({ product }) {
     const fields = new FormData(form)
     const body = new FormData()
     const rawDetails = specs.map(({ key, value }) => ({ key: cleanProductCopy(key), value: cleanProductCopy(value) }))
-    const details = isConsumable
-      ? rawDetails.filter(({ key, value }) => key || value)
-      : rawDetails
+    const details = rawDetails.filter(({ key, value }) => key || value)
     const rawVideos = videos
       .map(({ youtubeUrl, description }) => ({ youtubeUrl: youtubeUrl.trim(), description: cleanProductCopy(description) }))
       .filter(({ youtubeUrl, description }) => youtubeUrl || description)
@@ -420,8 +415,8 @@ function ProductForm({ product }) {
     const main = mainFile
     const gallery = galleryFiles
 
-    if (name.length < 3 || description.length < 10 || specifications.length < 10) {
-      setError('Use at least 3 characters for the name and 10 each for the description and specifications.')
+    if (name.length < 3 || description.length < 10) {
+      setError('Use at least 3 characters for the product name and 10 characters for the description.')
       return
     }
     if (priced && finalPrice === null) {
@@ -491,19 +486,19 @@ function ProductForm({ product }) {
         <textarea name="description" rows="4" value={descriptionText} onChange={(event) => setDescriptionText(event.target.value)} onPaste={handleCleanPaste(setDescriptionText)} minLength={10} maxLength={5000} required />
         <small className="muted">Pasted formatting symbols (###, **, emojis, special bullets) are automatically cleaned.</small>
       </label>
-      <label className="form-field">Specifications
-        <textarea name="specifications" rows="3" value={specificationsText} onChange={(event) => setSpecificationsText(event.target.value)} onPaste={handleCleanPaste(setSpecificationsText)} minLength={10} maxLength={5000} required />
-        <small className="muted">Pasted formatting symbols (###, **, emojis, special bullets) are automatically cleaned.</small>
+      <label className="form-field">Specifications (optional)
+        <textarea name="specifications" rows="3" value={specificationsText} onChange={(event) => setSpecificationsText(event.target.value)} onPaste={handleCleanPaste(setSpecificationsText)} maxLength={5000} />
+        <small className="muted">Optional. Pasted formatting symbols (###, **, emojis, special bullets) are automatically cleaned.</small>
       </label>
       <fieldset className="admin-specs">
-        <legend>Technical specifications{isConsumable ? ' (optional for Consumable Items)' : ''}</legend>
-        {isConsumable && specs.length === 0 && (
-          <small className="muted">Not required for Consumable Items. You can leave this empty or add items if needed.</small>
+        <legend>Technical specifications (optional)</legend>
+        {specs.length === 0 && (
+          <small className="muted">Optional for all products. Leave empty or add key-value specifications if available.</small>
         )}
         {specs.map(({ id, key, value }, index) => (
           <div className="admin-spec-row" key={id}>
-            <label className="form-field">Specification {index + 1}<input value={key} maxLength={500} onChange={(event) => editSpec(id, 'key', event.target.value)} required={!isConsumable} /></label>
-            <label className="form-field">Value<input value={value} maxLength={5000} onChange={(event) => editSpec(id, 'value', event.target.value)} required={!isConsumable} /></label>
+            <label className="form-field">Specification {index + 1}<input value={key} maxLength={500} onChange={(event) => editSpec(id, 'key', event.target.value)} /></label>
+            <label className="form-field">Value<input value={value} maxLength={5000} onChange={(event) => editSpec(id, 'value', event.target.value)} /></label>
             <button className="btn btn-secondary" type="button" onClick={() => setSpecs((items) => items.filter((item) => item.id !== id))}>Remove</button>
           </div>
         ))}
@@ -672,7 +667,7 @@ function QuoteCard({ quote }) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const quoteOnly = quote.product?.category === priceOnRequest
+  const quoteOnly = isPriceOnRequestCategory(quote.product?.category)
 
   async function submit(event) {
     event.preventDefault()

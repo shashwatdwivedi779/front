@@ -1101,7 +1101,8 @@
   display: grid;
   gap: 12px;
 }
-.public-equipment-specs.is-full-width {
+.public-equipment-specs.is-full-width,
+.public-technical-details.is-full-width {
   grid-column: 1 / -1;
 }
 .public-video-overview-card {

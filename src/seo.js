@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isPriceOnRequestCategory } from './catalog'
 
 export const SITE_ORIGIN = 'https://ezytekglobal.com'
 export const SITE_NAME = 'Ezytek Clean Pvt. Ltd.'
@@ -108,7 +109,7 @@ export function productSchema(product, canonicalPath, resolvedImageUrl) {
   if (!product) return null
   const url = toAbsoluteUrl(canonicalPath)
   const image = resolvedImageUrl ? toAbsoluteUrl(resolvedImageUrl) : DEFAULT_OG_IMAGE
-  const isPriced = product.category !== 'Automatic Car Washer' &&
+  const isPriced = !isPriceOnRequestCategory(product.category) &&
     product.finalPrice != null &&
     product.finalPrice !== '' &&
     Number.isFinite(Number(product.finalPrice))
