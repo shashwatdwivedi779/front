@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { preload } from 'react-dom'
 import {
   ArrowLeft, ArrowRight, Award, Building2, Car, CheckCircle2, ChevronLeft, ChevronRight,
@@ -272,18 +272,20 @@ export function CatalogPage() {
   const request = useRequest('/products?category=All')
   const shortlist = useShortlist()
   const normalized = query.toLowerCase()
-  const allProducts = Array.isArray(request.data?.data) ? request.data.data : []
-  const categoryFiltered = category === 'All'
-    ? [...allProducts].sort((a, b) => {
-        const indexA = PRODUCT_CATEGORIES.indexOf(a.category)
-        const indexB = PRODUCT_CATEGORIES.indexOf(b.category)
-        const rankA = indexA === -1 ? PRODUCT_CATEGORIES.length : indexA
-        const rankB = indexB === -1 ? PRODUCT_CATEGORIES.length : indexB
-        return rankA - rankB
-      })
-    : allProducts.filter((product) => product.category === category)
-  const matches = categoryFiltered.filter((product) => !normalized ||
-    [product.productName, product.category].some((value) => typeof value === 'string' && value.toLowerCase().includes(normalized)))
+  const matches = useMemo(() => {
+    const allProducts = Array.isArray(request.data?.data) ? request.data.data : []
+    const categoryFiltered = category === 'All'
+      ? [...allProducts].sort((a, b) => {
+          const indexA = PRODUCT_CATEGORIES.indexOf(a.category)
+          const indexB = PRODUCT_CATEGORIES.indexOf(b.category)
+          const rankA = indexA === -1 ? PRODUCT_CATEGORIES.length : indexA
+          const rankB = indexB === -1 ? PRODUCT_CATEGORIES.length : indexB
+          return rankA - rankB
+        })
+      : allProducts.filter((product) => product.category === category)
+    return categoryFiltered.filter((product) => !normalized ||
+      [product.productName, product.category].some((value) => typeof value === 'string' && value.toLowerCase().includes(normalized)))
+  }, [request.data, category, normalized])
   const pages = Math.max(1, Math.ceil(matches.length / pageSize))
   const activePage = Math.min(pages, Math.max(1, Math.floor(Number(params.get('page')) || 1)))
   const products = matches.slice((activePage - 1) * pageSize, activePage * pageSize)
@@ -977,8 +979,16 @@ const homeFaqs = [
     answer: 'Yes. Our engineering team assists buyers from equipment selection and bay layout discussion through installation guidance, operator training, and after-sales spare parts support across India and international destinations.',
   },
   {
-    question: 'How can Indian and international buyers request a quotation?',
-    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact our sales team directly at +91-9217175025, +91-9217177088, or info@ezytekclean.com with your site location and required capacity.',
+    question: 'Does Ezytek Clean supply Truck Washing Plants, Bus Washing Plants, and Railway Coach Washing Equipment?',
+    answer: 'Yes. Ezytek Clean Pvt. Ltd. is a leading Heavy Vehicle Washing Plant Manufacturer in India supplying turnkey Bus Washing Systems, Truck Washing Equipment, Commercial Vehicle Washing Solutions, and Railway Coach Washing Equipment for transport depots and Indian Railways.',
+  },
+  {
+    question: 'Do you also manufacture Industrial Floor Scrubbers, Sweepers, and Car Wash Consumables?',
+    answer: 'Yes. Along with Automatic Car Washers, High Pressure Washers, Triplex Plunger Pumps, and Industrial Vacuum Cleaners, Ezytek Clean supplies Industrial Floor Scrubbers, Floor Sweeper Machines, Industrial Steam Cleaners, ABC Washing Setups, Pressure Washer Accessories, and Car Wash Consumables.',
+  },
+  {
+    question: 'How can Indian and international buyers request a quotation from Ezytek Clean?',
+    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact Ezytek Clean Pvt. Ltd. sales directly at +91-9217175025, +91-9217177088, or info@ezytekclean.com with your site location and required capacity.',
   },
 ]
 
@@ -1306,16 +1316,18 @@ export function HomePage() {
   const request = useRequest('/products?category=All')
   const shortlist = useShortlist()
   useSeo({
-    title: 'Ezytek Clean | Automatic Car Washing Plant & Industrial Cleaning Equipment Manufacturer',
-    description: 'Ezytek Clean Pvt. Ltd. (Est. 2012) is a leading Indian manufacturer and exporter of Automatic Car Washing Plants, Touchless Car Wash Machines, High Pressure Washers, Floor Scrubbers, and Industrial Cleaning Equipment.',
+    title: 'Ezytek Clean | Automatic Car Washing Machine & Industrial Cleaning Equipment Manufacturer India',
+    description: 'Ezytek Clean Pvt. Ltd. (Ezytek India) — Leading Automatic Car Wash Plant Manufacturer, High Pressure Washer Manufacturer & Industrial Cleaning Equipment Supplier in India. Explore Automatic Car Washers, Truck & Bus Washing Plants, Vacuum Cleaners, Floor Scrubbers & Car Wash Consumables.',
     canonical: '/',
     jsonLd: [faqSchema(homeFaqs)],
   })
-  const allProducts = Array.isArray(request.data?.data) ? request.data.data : []
-  const groups = PRODUCT_CATEGORIES.map((name) => ({
-    name,
-    products: allProducts.filter((product) => product.category === name),
-  })).filter(({ products }) => products.length > 0)
+  const groups = useMemo(() => {
+    const allProducts = Array.isArray(request.data?.data) ? request.data.data : []
+    return PRODUCT_CATEGORIES.map((name) => ({
+      name,
+      products: allProducts.filter((product) => product.category === name),
+    })).filter(({ products }) => products.length > 0)
+  }, [request.data])
 
   return <>
     <Hero />

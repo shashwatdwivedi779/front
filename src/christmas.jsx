@@ -38,6 +38,7 @@ function ChristmasSnowCanvas({ active }) {
 
   useEffect(() => {
     if (!active || !CHRISTMAS_THEME_ENABLED) return undefined
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
     const canvas = canvasRef.current
     if (!canvas) return undefined
     const ctx = canvas.getContext('2d')
@@ -46,20 +47,19 @@ function ChristmasSnowCanvas({ active }) {
     let width = (canvas.width = window.innerWidth)
     let height = (canvas.height = window.innerHeight)
     let rafId = 0
-    let windTarget = 0
-    let windCurrent = 0
+    let lastFrame = 0
 
-    const flakeCount = Math.min(85, Math.max(36, Math.floor(width / 22)))
+    const flakeCount = Math.min(44, Math.max(20, Math.floor(width / 34)))
     const flakes = Array.from({ length: flakeCount }, (_, idx) => {
       const layer = idx % 3 // 0 = far, 1 = mid, 2 = near
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        r: layer === 2 ? 2.6 + Math.random() * 1.8 : layer === 1 ? 1.7 + Math.random() * 1.1 : 1 + Math.random() * 0.8,
-        speedY: layer === 2 ? 1.05 + Math.random() * 0.65 : layer === 1 ? 0.65 + Math.random() * 0.45 : 0.35 + Math.random() * 0.3,
-        drift: (Math.random() - 0.5) * 0.5,
+        r: layer === 2 ? 2.4 + Math.random() * 1.5 : layer === 1 ? 1.6 + Math.random() * 1 : 1 + Math.random() * 0.7,
+        speedY: layer === 2 ? 1.3 + Math.random() * 0.7 : layer === 1 ? 0.8 + Math.random() * 0.5 : 0.45 + Math.random() * 0.35,
+        drift: (Math.random() - 0.5) * 0.55,
         phase: Math.random() * Math.PI * 2,
-        opacity: layer === 2 ? 0.82 : layer === 1 ? 0.58 : 0.36,
+        opacity: layer === 2 ? 0.78 : layer === 1 ? 0.55 : 0.34,
       }
     })
 
@@ -68,20 +68,16 @@ function ChristmasSnowCanvas({ active }) {
       height = canvas.height = window.innerHeight
     }
 
-    function onMouseMove(event) {
-      const ratio = event.clientX / Math.max(1, width) - 0.5
-      windTarget = ratio * 0.9
-    }
-
     function render(now) {
-      if (!document.hidden) {
+      // Cap at ~30fps so scrolling stays buttery smooth on lower-end devices
+      if (!document.hidden && now - lastFrame >= 32) {
+        lastFrame = now
         ctx.clearRect(0, 0, width, height)
-        windCurrent += (windTarget - windCurrent) * 0.04
         const time = now * 0.0012
 
         for (const f of flakes) {
           f.y += f.speedY
-          f.x += f.drift + windCurrent * (f.r * 0.35) + Math.sin(time + f.phase) * 0.35
+          f.x += f.drift + Math.sin(time + f.phase) * 0.35
 
           if (f.y > height + 8) {
             f.y = -8
@@ -100,13 +96,11 @@ function ChristmasSnowCanvas({ active }) {
     }
 
     window.addEventListener('resize', onResize, { passive: true })
-    window.addEventListener('mousemove', onMouseMove, { passive: true })
     rafId = window.requestAnimationFrame(render)
 
     return () => {
       window.cancelAnimationFrame(rafId)
       window.removeEventListener('resize', onResize)
-      window.removeEventListener('mousemove', onMouseMove)
     }
   }, [active])
 

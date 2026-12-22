@@ -18,12 +18,33 @@ export function organizationSchema() {
     '@type': 'Organization',
     '@id': `${SITE_ORIGIN}/#organization`,
     name: SITE_NAME,
-    alternateName: 'Ezytek Clean',
+    alternateName: ['Ezytek', 'Ezytek Clean', 'Ezytekclean', 'Ezytek India', 'Ezytek Clean Pvt Ltd'],
     url: `${SITE_ORIGIN}/`,
     logo: `${SITE_ORIGIN}/assets/brand/logo_op.webp`,
     image: DEFAULT_OG_IMAGE,
     foundingDate: '2012',
-    description: 'Leading Indian manufacturer and exporter of Automatic Car Washing Plants, Touchless Car Wash Machines, High Pressure Washers, Floor Scrubbers, Vacuum Cleaners, Plunger Pumps, and Heavy Vehicle Washing Plants.',
+    description: 'Ezytek Clean Pvt. Ltd. (Ezytek India) is a leading Car Washing Machine Manufacturer, Automatic Car Wash Plant Manufacturer, and Industrial Cleaning Equipment Supplier in India offering Automatic Car Washers, High Pressure Washers, Truck & Bus Washing Plants, Industrial Vacuum Cleaners, Floor Scrubbers, Triplex Plunger Pumps, and Car Wash Consumables.',
+    knowsAbout: [
+      'Automatic Car Washer',
+      'Automatic Car Washing Machine',
+      'Automatic Car Wash Plant Manufacturer',
+      'High Pressure Washer Manufacturer',
+      'Industrial Pressure Washer',
+      'Triplex Plunger Pump',
+      'Industrial Vacuum Cleaner Supplier',
+      'Underbody Car Washer',
+      'Heavy Vehicle Washing Plant Manufacturer',
+      'Truck Washing Plant',
+      'Bus Washing Plant',
+      'Railway Coach Washing Equipment',
+      'Industrial Steam Cleaner',
+      'ABC Washing Setup',
+      'Industrial Floor Scrubber',
+      'Floor Sweeper Machine',
+      'Car Wash Consumables',
+      'Commercial Vehicle Washing Solution',
+      'Industrial Floor Cleaning Solutions',
+    ],
     email: 'info@ezytekclean.com',
     telephone: '+91-9217175025',
     address: {
@@ -157,52 +178,52 @@ export function productSchema(product, canonicalPath, resolvedImageUrl) {
 
 const CATEGORY_SEO = {
   'Automatic Car Washer': {
-    title: 'Automatic Car Wash Machine & Non-Contact Touchless Car Wash Equipment | Ezytek Clean',
-    description: 'Explore Ezytek Clean Automatic Car Wash Machines, Non-Contact Car Wash Systems, and Touchless Car Wash Equipment engineered for dealerships, wash centres, and commercial fleets.',
+    title: 'Automatic Car Washer & Automatic Car Washing Machine Manufacturer | Ezytek Clean India',
+    description: 'Ezytek Clean Pvt. Ltd. — Leading Automatic Car Wash Plant Manufacturer in India. Explore Touch-Free & Brush Automatic Car Washers and Automatic Car Washing Solutions for dealerships, wash centres, and commercial fleets.',
   },
   'High Pressure Washer': {
-    title: 'High Pressure Water Compressor & Industrial High Pressure Washer | Ezytek Clean',
-    description: 'Heavy-duty High Pressure Water Compressors and commercial High Pressure Washers built by Ezytek Clean Pvt. Ltd. for car wash bays, workshops, and industrial cleaning.',
+    title: 'High Pressure Washer & Industrial Pressure Washer Manufacturer | Ezytek Clean India',
+    description: 'Heavy-duty High Pressure Washers and Industrial Pressure Washers from Ezytek Clean, a trusted High Pressure Washer Manufacturer in India for workshops, car wash bays, and factory cleaning.',
   },
   'Plunger Pump': {
-    title: 'Industrial Triplex Plunger Pumps & Pressure Pump Assemblies | Ezytek Clean',
-    description: 'Compare precision-engineered high-pressure Plunger Pumps and spare pump assemblies from Ezytek Clean for car wash plants and industrial pressure washers.',
+    title: 'High Pressure Plunger Pump & Triplex Plunger Pump Manufacturer | Ezytek Clean',
+    description: 'Precision-engineered High Pressure Plunger Pumps and Triplex Plunger Pumps by Ezytek Clean Pvt. Ltd. for industrial pressure washers, car washing plants, and commercial cleaning machines.',
   },
   'Dry Cleaner & Vacuum Cleaner': {
-    title: 'Commercial Dry Cleaner & Industrial Vacuum Cleaner | Ezytek Clean',
-    description: 'High-suction commercial wet & dry Vacuum Cleaners and interior Dry Cleaning equipment for automotive detailing studios, workshops, and industrial facilities.',
+    title: 'Industrial Vacuum Cleaner & Car Vacuum Cleaner Supplier India | Ezytek Clean',
+    description: 'High-suction Industrial Vacuum Cleaners, wet & dry Car Vacuum Cleaners, and upholstery dry cleaners from Ezytek Clean — trusted Industrial Vacuum Cleaner Supplier in India.',
   },
   'Underbody & Top Wash Cleaner': {
-    title: 'Automatic Underbody & Top Wash Cleaner Systems | Ezytek Clean',
-    description: 'Automated Underbody Chassis Wash and Top Wash Cleaners by Ezytek Clean for thorough mud, salt, and grime removal in service bays and wash centres.',
+    title: 'Underbody Car Washer & Top Wash System Manufacturer | Ezytek Clean India',
+    description: 'Automated Underbody Car Washers, chassis wash lances, and Top Wash Systems engineered by Ezytek Clean for thorough mud, salt, and grime removal in service centres and wash bays.',
   },
   'Heavy Vehicle Washing Plant': {
-    title: 'Heavy Vehicle, Bus, Truck & Train Washing Plants | Ezytek Clean',
-    description: 'Turnkey Heavy Vehicle Washing Plants and automated gantry systems for buses, trucks, transport depots, and railway operations across India and global markets.',
+    title: 'Truck Washing Plant, Bus Washing Plant & Heavy Vehicle Washing Plant Manufacturer | Ezytek Clean',
+    description: 'Turnkey Heavy Vehicle Washing Plant Manufacturer in India. Automated Bus Washing Plants, Truck Washing Plants, Commercial Vehicle Washing Solutions, and Railway Coach Washing Equipment by Ezytek Clean.',
   },
   'Steam Cleaner': {
-    title: 'Commercial Steam Cleaner Machines for Car Detailing & Sanitation | Ezytek Clean',
-    description: 'Water-saving commercial Steam Cleaners for vehicle interior detailing, engine bay degreasing, and industrial surface sanitation by Ezytek Clean.',
+    title: 'Industrial Steam Cleaner & Car Steam Cleaner Machines | Ezytek Clean India',
+    description: 'Water-saving Industrial Steam Cleaners and Car Steam Cleaners by Ezytek Clean for vehicle interior detailing, engine degreasing, and commercial surface sanitation.',
   },
   'ABC Setup': {
-    title: 'Complete Car Wash & Workshop ABC Setup Solutions | Ezytek Clean',
-    description: 'End-to-end car wash bay and workshop ABC Setup packages with installation guidance and after-sales support from Ezytek Clean Pvt. Ltd.',
+    title: 'ABC Washing Setup & Complete Car Wash Equipment Supplier India | Ezytek Clean',
+    description: 'Turnkey ABC Washing Setup packages including wheel alignment, tyre changer, nitrogen inflator, air compressor, and washing bays from Ezytek Clean Pvt. Ltd.',
   },
   Accessories: {
-    title: 'Car Wash Equipment Accessories, Nozzles & Spare Parts | Ezytek Clean',
-    description: 'Genuine foam lances, hoses, high-pressure spray guns, nozzles, and replacement accessories for Ezytek Clean washing machines and plants.',
+    title: 'Car Wash Accessories & Pressure Washer Accessories | Ezytek Clean India',
+    description: 'Genuine Car Wash Accessories and Pressure Washer Accessories — foam lances, high-pressure hoses, spray guns, nozzles, and spare parts by Ezytek Clean.',
   },
   'Sweeper & Scrubber': {
-    title: 'Industrial Floor Sweeper & Scrubber Dryer Machines | Ezytek Clean',
-    description: 'Walk-behind and ride-on industrial Sweepers and Floor Scrubbers engineered for warehouses, factories, malls, and commercial facilities by Ezytek Clean.',
+    title: 'Industrial Floor Scrubber & Floor Sweeper Machine | Ezytek Clean India',
+    description: 'Walk-behind and ride-on Industrial Floor Scrubbers, Floor Sweeper Machines, and Industrial Floor Cleaning Solutions for factories, warehouses, and malls by Ezytek Clean.',
   },
   'Consumable Items': {
-    title: 'Car Wash Consumable Items, Cleaning Chemicals & Supplies | Ezytek Clean',
-    description: 'Professional car wash shampoos, snow foam, degreasers, microfiber cloths, and cleaning consumable items supplied by Ezytek Clean Pvt. Ltd.',
+    title: 'Car Wash Consumables & Cleaning Chemicals Supplier | Ezytek Clean India',
+    description: 'Professional Car Wash Consumables, snow foam shampoos, degreasers, microfiber cloths, and Cleaning Chemicals supplied by Ezytek Clean Pvt. Ltd.',
   },
   Other: {
-    title: 'Specialised Industrial Cleaning Equipment & Other Products | Ezytek Clean',
-    description: 'Explore specialised cleaning tools, workshop utilities, and additional industrial equipment from Ezytek Clean Pvt. Ltd.',
+    title: 'Industrial Cleaning Machines & Ezytek Cleaning Products | Ezytek Clean India',
+    description: 'Explore specialised Industrial Cleaning Machines, workshop utilities, and Ezytek Cleaning Products manufactured and supplied across India by Ezytek Clean Pvt. Ltd.',
   },
 }
 
@@ -211,8 +232,8 @@ export function getCategorySeo(category) {
     return CATEGORY_SEO[category]
   }
   return {
-    title: 'Industrial Cleaning & Car Wash Equipment Catalog | Ezytek Clean',
-    description: 'Browse Ezytek Clean’s complete catalog of Automatic Car Wash Machines, Non-Contact Touchless Washers, High Pressure Water Compressors, Vacuum Cleaners, and Heavy Vehicle Washing Plants.',
+    title: 'Ezytek Products | Industrial Cleaning Equipment & Car Wash Equipment Catalog India',
+    description: 'Browse Ezytek Clean’s complete catalog of Automatic Car Washers, High Pressure Washers, Triplex Plunger Pumps, Industrial Vacuum Cleaners, Bus & Truck Washing Plants, Floor Scrubbers, and Car Wash Consumables.',
   }
 }
 

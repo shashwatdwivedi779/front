@@ -143,6 +143,47 @@ function readIndexHtml() {
   return cachedHtml || ''
 }
 
+function routeMetaFor(cleanPath, query) {
+  if (cleanPath === '/catalog') {
+    const cat = query.category ? String(query.category) : ''
+    if (cat) {
+      return {
+        title: `${cat} Manufacturer & Supplier India | Ezytek Clean Pvt. Ltd.`,
+        description: `Explore ${cat} by Ezytek Clean Pvt. Ltd. (Ezytek India) — Industrial Cleaning Equipment & Car Wash Machine Manufacturer.`,
+      }
+    }
+    return {
+      title: 'Ezytek Products | Industrial Cleaning & Car Wash Equipment Catalog India',
+      description: 'Browse Automatic Car Washers, High Pressure Washers, Triplex Plunger Pumps, Industrial Vacuum Cleaners, Bus & Truck Washing Plants, and Floor Scrubbers by Ezytek Clean.',
+    }
+  }
+  if (cleanPath === '/workproof') {
+    return {
+      title: 'Car Wash Machine Demonstrations & Installation Videos | Ezytek Clean',
+      description: 'Watch live demonstrations and installations of Ezytek Clean Automatic Car Washers, Bus & Truck Washing Plants, and Industrial Pressure Washers.',
+    }
+  }
+  if (cleanPath === '/setup') {
+    return {
+      title: 'Turnkey Automatic Car Washing Solution & Bay Setup | Ezytek Clean India',
+      description: 'Plan your commercial car-washing centre or ABC Washing Setup with engineering guidance from Ezytek Clean Pvt. Ltd.',
+    }
+  }
+  if (cleanPath === '/privacy-policy') {
+    return {
+      title: 'Privacy Policy | Ezytek Clean Pvt. Ltd.',
+      description: 'Official Privacy Policy, data retention, and account deletion procedure of Ezytek Clean Pvt. Ltd.',
+    }
+  }
+  if (cleanPath === '/terms-and-conditions') {
+    return {
+      title: 'Terms & Conditions | Ezytek Clean Pvt. Ltd.',
+      description: 'Website and application Terms & Conditions of Ezytek Clean Pvt. Ltd.',
+    }
+  }
+  return null
+}
+
 function renderHtmlForRoute(req) {
   let html = readIndexHtml()
   if (!html) return null
@@ -155,8 +196,15 @@ function renderHtmlForRoute(req) {
       ? `/info?topic=${encodeURIComponent(String(req.query.topic))}`
       : cleanPath
   const canonicalUrl = `${siteOrigin}${canonicalPath}`
+  const meta = routeMetaFor(cleanPath, req.query)
 
   html = html.replace('<!--SEO_VERIFICATION_TAGS-->', buildVerificationTags())
+  if (meta) {
+    html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeXml(meta.title)}</title>`)
+    html = html.replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escapeAttr(meta.description)}" />`)
+    html = html.replace(/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${escapeAttr(meta.title)}" />`)
+    html = html.replace(/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${escapeAttr(meta.description)}" />`)
+  }
   html = html.replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${escapeAttr(canonicalUrl)}" />`)
   html = html.replace(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${escapeAttr(canonicalUrl)}" />`)
   html = html.replace(/<link rel="alternate" hreflang="en-IN" href="[^"]*" \/>/, `<link rel="alternate" hreflang="en-IN" href="${escapeAttr(canonicalUrl)}" />`)

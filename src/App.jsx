@@ -1,17 +1,34 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowUp, Heart, House, LayoutGrid, Mail, MapPin, MessageCircle, Phone, Search, UserRound } from 'lucide-react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { AdminComplaintDetail, AdminComplaints, AdminCustomers, AdminDashboard, AdminLayout, AdminProductEditor, AdminProducts, AdminQuotes, AdminWorkProof } from './AdminPages'
-import { AccountPage, ChangePasswordPage, ComplaintsPage, DeleteAccountPage, NewComplaintPage, QuotesPage } from './AccountPages'
-import { AuthPage, ResetPasswordPage } from './AuthPage'
 import { SALES_PHONES, whatsappUrl } from './catalog'
 import { ChristmasBrandBadge, ChristmasHeaderLights, ChristmasThemeController } from './christmas'
-import { PrivacyPolicyPage, TermsConditionsPage } from './LegalPages'
 import { CatalogPage, HomePage, InfoPage, ProductPage, QuotePage, SavedPage, WorkProofPage } from './PublicPages'
 import { useAuth } from './context'
 import { breadcrumbSchema, useSeo } from './seo'
 import { Badge, Empty, Failure, Loading } from './shared'
 import { useRequest } from './useRequest'
+
+// Lazy-load secondary/account/admin bundles so initial Home & Catalog load stays fast
+const AuthPage = lazy(() => import('./AuthPage').then((m) => ({ default: m.AuthPage })))
+const ResetPasswordPage = lazy(() => import('./AuthPage').then((m) => ({ default: m.ResetPasswordPage })))
+const PrivacyPolicyPage = lazy(() => import('./LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })))
+const TermsConditionsPage = lazy(() => import('./LegalPages').then((m) => ({ default: m.TermsConditionsPage })))
+const AccountPage = lazy(() => import('./AccountPages').then((m) => ({ default: m.AccountPage })))
+const ChangePasswordPage = lazy(() => import('./AccountPages').then((m) => ({ default: m.ChangePasswordPage })))
+const DeleteAccountPage = lazy(() => import('./AccountPages').then((m) => ({ default: m.DeleteAccountPage })))
+const QuotesPage = lazy(() => import('./AccountPages').then((m) => ({ default: m.QuotesPage })))
+const ComplaintsPage = lazy(() => import('./AccountPages').then((m) => ({ default: m.ComplaintsPage })))
+const NewComplaintPage = lazy(() => import('./AccountPages').then((m) => ({ default: m.NewComplaintPage })))
+const AdminLayout = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminLayout })))
+const AdminDashboard = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminDashboard })))
+const AdminProducts = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminProducts })))
+const AdminProductEditor = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminProductEditor })))
+const AdminWorkProof = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminWorkProof })))
+const AdminQuotes = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminQuotes })))
+const AdminCustomers = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminCustomers })))
+const AdminComplaints = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminComplaints })))
+const AdminComplaintDetail = lazy(() => import('./AdminPages').then((m) => ({ default: m.AdminComplaintDetail })))
 
 const tabs = [
   ['/', 'Home', House],
@@ -65,7 +82,7 @@ function SiteLayout() {
       </div>
       <ChristmasHeaderLights />
     </header>
-    <main id="main-content"><Outlet /></main>
+    <main id="main-content"><Suspense fallback={<Loading label="Loading page…" />}><Outlet /></Suspense></main>
     <footer className="site-footer">
       <div className="container site-footer-grid">
         <div className="site-footer-brand">
