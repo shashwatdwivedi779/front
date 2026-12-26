@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from '
 import { SignOutButton } from './AccountPages'
 import { api, assetUrl } from './api'
 import { isPriceOnRequestCategory, PRODUCT_CATEGORIES, QUOTE_STATUSES } from './catalog'
-import { applyChristmasDiscount, isChristmasAutoWasher } from './christmas'
+import { applyNewYearDiscount, isNewYearAutoWasher, NEW_YEAR_YEAR } from './newYear'
 import { useAuth, useToast } from './context'
 import { useSeo } from './seo'
 import { Failure, Loading } from './shared'
@@ -195,8 +195,8 @@ export function AdminProducts() {
 
 function ProductCard({ product }) {
   const priced = !isPriceOnRequestCategory(product.category)
-  const xmasOffer = isChristmasAutoWasher(product)
-  const discount = applyChristmasDiscount(product, priced && product.discount > 0 ? Number(product.discount) : 0)
+  const nyOffer = isNewYearAutoWasher(product)
+  const discount = applyNewYearDiscount(product, priced && product.discount > 0 ? Number(product.discount) : 0)
   const showDiscount = discount > 0
 
   return (
@@ -204,8 +204,8 @@ function ProductCard({ product }) {
       <div className="admin-product-image">
         <ProductImage src={product.main_image} loading="lazy" />
         {showDiscount && (
-          <span className={'admin-product-discount' + (xmasOffer ? ' is-xmas-discount' : '')}>
-            {xmasOffer ? `🎄 Up to ${discount}% Xmas off` : `${discount}% off`}
+          <span className={'admin-product-discount' + (nyOffer ? ' is-ny-discount' : '')}>
+            {nyOffer ? `✨ Up to ${discount}% NY ${NEW_YEAR_YEAR} Off` : `${discount}% off`}
           </span>
         )}
       </div>
@@ -214,7 +214,7 @@ function ProductCard({ product }) {
         <h2>{product.productName}</h2>
         <div className="admin-product-prices">
           <strong>{money(priced ? product.finalPrice ?? product.price : null)}</strong>
-          {showDiscount && !xmasOffer && product.price != null && <s>{money(product.price)}</s>}
+          {showDiscount && !nyOffer && product.price != null && <s>{money(product.price)}</s>}
         </div>
         <Link className="btn btn-primary" to={`/admin/product?id=${encodeURIComponent(product._id)}`} aria-label={`Edit ${product.productName}`}>
           Edit product <Pencil size={12} aria-hidden="true" />

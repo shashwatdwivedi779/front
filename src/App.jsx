@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { ArrowUp, Heart, House, LayoutGrid, Mail, MapPin, MessageCircle, Phone, Search, UserRound } from 'lucide-react'
+import { ArrowUp, Heart, House, LayoutGrid, Mail, MapPin, Phone, Search, UserRound } from 'lucide-react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { SALES_PHONES, whatsappUrl } from './catalog'
-import { ChristmasBrandBadge, ChristmasHeaderLights, ChristmasThemeController } from './christmas'
+import { NewYearBrandBadge, NewYearHeaderAccent, NewYearThemeController } from './newYear'
 import { CatalogPage, HomePage, InfoPage, ProductPage, QuotePage, SavedPage, WorkProofPage } from './PublicPages'
 import { useAuth } from './context'
 import { breadcrumbSchema, useSeo } from './seo'
@@ -37,6 +37,13 @@ const tabs = [
   ['/account', 'Account', UserRound],
 ]
 
+const SOCIAL_LINKS = [
+  { name: 'Facebook', href: 'https://www.facebook.com/ezytekclean/', icon: '/facebook.webp' },
+  { name: 'Instagram', href: 'https://www.instagram.com/ezytekclean.in/', icon: '/instagram.webp' },
+  { name: 'X (Twitter)', href: 'https://x.com/EzytekClean', icon: '/twitter.webp' },
+  { name: 'YouTube', href: 'https://www.youtube.com/@EZYTEKCLEANPVTLTD', icon: '/youtube.webp' },
+]
+
 function SiteLayout() {
   const { pathname } = useLocation()
   const { user } = useAuth()
@@ -53,14 +60,14 @@ function SiteLayout() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  return <ChristmasThemeController>
+  return <NewYearThemeController>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <header className="site-header">
       <div className="container site-header-inner">
         <Link className="brand" to="/" aria-label="Ezytek Clean home">
           <img src="/assets/brand/logo_op.webp" alt="" />
           <span className="brand-text">
-            <strong>Ezytek <ChristmasBrandBadge /></strong>
+            <strong>Ezytek <NewYearBrandBadge /></strong>
             <small>Clean Pvt. Ltd.</small>
           </span>
         </Link>
@@ -80,7 +87,7 @@ function SiteLayout() {
           <Link className="mobile-account-link" to={user ? '/account' : '/login'}><UserRound size={15} aria-hidden="true" />{user ? 'Account' : 'Sign in'}</Link>
         </div>
       </div>
-      <ChristmasHeaderLights />
+      <NewYearHeaderAccent />
     </header>
     <main id="main-content"><Suspense fallback={<Loading label="Loading page…" />}><Outlet /></Suspense></main>
     <footer className="site-footer">
@@ -96,6 +103,21 @@ function SiteLayout() {
             ))}
             <a href="mailto:info@ezytekclean.com"><Mail size={14} aria-hidden="true" /> info@ezytekclean.com</a>
             <span><MapPin size={14} aria-hidden="true" /> Mon–Sat, 9 AM–9 PM IST</span>
+          </div>
+          <div className="site-footer-social" aria-label="Ezytek Clean social media">
+            {SOCIAL_LINKS.map((item) => (
+              <a
+                key={item.name}
+                className="site-footer-social-link"
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={item.name}
+                title={item.name}
+              >
+                <img src={item.icon} alt="" loading="lazy" decoding="async" />
+              </a>
+            ))}
           </div>
         </div>
         <div className="site-footer-col">
@@ -144,13 +166,13 @@ function SiteLayout() {
       </button>
       <a className="site-fab site-fab-whatsapp" href={whatsappUrl(SALES_PHONES[0].whatsapp, 'Hello Ezytek Clean, I would like to know more about your cleaning equipment.')}
         target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" title="Chat on WhatsApp">
-        <MessageCircle size={20} aria-hidden="true" />
+        <img src="/wp_icon.png" alt="" />
       </a>
     </div>
     <nav className="site-mobile-nav" aria-label="Main navigation">
       {tabs.map(([path, label, Icon]) => <NavLink end={path === '/'} key={path} to={path}><Icon size={20} aria-hidden="true" /><span>{label}</span></NavLink>)}
     </nav>
-  </ChristmasThemeController>
+  </NewYearThemeController>
 }
 
 function RequireSession({ admin = false }) {
