@@ -623,21 +623,17 @@ export function NewYearThemeController({ children }) {
       <NewYearCelebrationCanvas />
       <div className="ny-topbar" role="region" aria-label="New Year 2027 offer">
         <div className="container ny-topbar-inner">
-          <div className="ny-topbar-copy">
-            <span className="ny-pill-gold">
-              <Sparkles size={12} aria-hidden="true" /> New Year {NEW_YEAR_YEAR}
-            </span>
-            <span>
-              <strong>Up to {NEW_YEAR_AUTO_WASHER_DISCOUNT}% New Year Discount</strong> on all{' '}
-              <strong>Automatic Car Washer</strong> systems
-            </span>
-            <TopbarCountdown />
-          </div>
-          <div className="ny-topbar-actions">
-            <Link className="ny-topbar-cta" to={autoWasherCatalogUrl}>
-              Explore Offer <ArrowRight size={13} aria-hidden="true" />
-            </Link>
-          </div>
+          <span className="ny-pill-gold">
+            <Sparkles size={12} aria-hidden="true" /> New Year {NEW_YEAR_YEAR}
+          </span>
+          <span className="ny-topbar-text">
+            <strong>Up to {NEW_YEAR_AUTO_WASHER_DISCOUNT}% New Year Discount</strong> on all{' '}
+            <strong>Automatic Car Washer</strong> systems
+          </span>
+          <TopbarCountdown />
+          <Link className="ny-topbar-cta" to={autoWasherCatalogUrl}>
+            Explore Offer <ArrowRight size={13} aria-hidden="true" />
+          </Link>
         </div>
       </div>
       {children}
