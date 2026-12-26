@@ -540,6 +540,19 @@ export function ProductPage() {
                     <Link className="btn btn-primary" to={isAdmin ? adminProductPath(productId) : quotePath(productId)}>
                       {isAdmin ? 'Update product' : 'Request a quotation'} <ArrowRight size={17} aria-hidden="true" />
                     </Link>
+                    {!isAdmin && (
+                      <a
+                        className="btn btn-secondary"
+                        href={whatsappUrl(
+                          SALES_PHONES[0].whatsapp,
+                          `Hello Ezytek Clean, I would like to enquire about ${product.productName} (${product.category}).`,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Quick WhatsApp Enquiry
+                      </a>
+                    )}
                     <SaveButton product={product} shortlist={shortlist} detail />
                   </div>
                   <p className="public-assurance"><Shield size={17} aria-hidden="true" /> Equipment selection advice, installation guidance &amp; after-sales support.</p>
@@ -1523,6 +1536,18 @@ export function HomePage() {
       </div>
     </RevealSection>
 
+    <RevealSection className="public-band public-support-band">
+      <div className="container">
+        <SectionHeading
+          badge="DEDICATED SUPPORT"
+          title="Customer, Technical & Repair Assistance"
+          subtitle="Direct access to our product specialists, after-sales engineers, and skilled repair technicians."
+          centered
+        />
+        <SupportDeskGrid />
+      </div>
+    </RevealSection>
+
     <RevealSection className="public-band public-contact-band">
       <div className="container public-contact">
         <div>
@@ -1537,7 +1562,123 @@ export function HomePage() {
         <ContactForm />
       </div>
     </RevealSection>
+
+    <RevealSection className="public-band public-location-band">
+      <div className="container">
+        <SectionHeading
+          badge="VISIT US"
+          title="Find Ezytek Clean Pvt. Ltd."
+          subtitle="Visit our manufacturing unit and head office in Ghaziabad, Uttar Pradesh, or get instant directions on Google Maps."
+          centered
+        />
+        <LocationMapCard />
+      </div>
+    </RevealSection>
   </>
+}
+
+const SUPPORT_DESK = [
+  {
+    title: 'Customer Assistance',
+    tone: 'blue',
+    Icon: Headphones,
+    email: 'info@ezytekclean.com',
+    phoneDisplay: '+91-9971963168',
+    phoneHref: '+919971963168',
+    beforeEmail: 'Contact us at ',
+    between: ' or call us directly ',
+    afterPhone: ' for any question pertaining to our products.',
+  },
+  {
+    title: 'Technical Assistance',
+    tone: 'amber',
+    Icon: ShieldCheck,
+    email: 'service@ezytekclean.com',
+    phoneDisplay: '+91-9971944328',
+    phoneHref: '+919971944328',
+    beforeEmail: 'Ezytek Clean is committed to provide exemplary after sales experience. Kindly contact us at ',
+    between: ' or reach us at ',
+    afterPhone: " and we'll ensure a quick resolution.",
+  },
+  {
+    title: 'REPAIRS',
+    tone: 'navy',
+    Icon: Wrench,
+    email: 'service@ezytekclean.com',
+    phoneDisplay: '+91-9205989864',
+    phoneHref: '+919205989864',
+    beforeEmail: 'Our highly skilled workforce is just a call away. Contact us at ',
+    between: ' or call us directly ',
+    afterPhone: '.',
+  },
+]
+
+const HEAD_OFFICE = {
+  company: 'EZYTEK CLEAN PVT. LTD.',
+  address: '27, 28, 29/39, Amrit Steel Compound, South Side G.T. Road Industrial Area, Ghaziabad, UP - 201001, India',
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=28.642212,77.447028',
+  embedUrl: 'https://maps.google.com/maps?q=28.642212,77.447028&ll=28.642212,77.447028&z=17&output=embed',
+}
+
+function SupportDeskGrid() {
+  return (
+    <div className="public-support-grid">
+      {SUPPORT_DESK.map(({ title, tone, Icon, email, phoneDisplay, phoneHref, beforeEmail, between, afterPhone }, index) => (
+        <article className={`public-support-card is-${tone}`} key={title} style={{ '--stagger': index }}>
+          <div className="public-support-icon" aria-hidden="true">
+            <Icon size={26} />
+          </div>
+          <h3>{title}</h3>
+          <p>
+            {beforeEmail}
+            <a href={`mailto:${email}`}>{email}</a>
+            {between}
+            <a href={`tel:${phoneHref}`}>{phoneDisplay}</a>
+            {afterPhone}
+          </p>
+          <a className={`public-support-cta is-${tone}`} href={`tel:${phoneHref}`}>
+            <Phone size={15} aria-hidden="true" /> Call Now
+          </a>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function LocationMapCard() {
+  return (
+    <div className="public-location-card">
+      <div className="public-location-info">
+        <span className="public-section-badge">HEAD OFFICE &amp; PLANT</span>
+        <h3>{HEAD_OFFICE.company}</h3>
+        <p className="public-location-address">
+          <MapPin size={17} aria-hidden="true" />
+          <span>{HEAD_OFFICE.address}</span>
+        </p>
+        <div className="public-location-meta">
+          <span><Building2 size={15} aria-hidden="true" /> Industrial Manufacturing &amp; Global Export Hub</span>
+          <span><Phone size={15} aria-hidden="true" /> {contact.hours}</span>
+        </div>
+        <div className="public-location-actions">
+          <a className="btn btn-primary" href={HEAD_OFFICE.mapsUrl} target="_blank" rel="noopener noreferrer">
+            <MapPin size={16} aria-hidden="true" /> Open in Google Maps <ArrowRight size={15} aria-hidden="true" />
+          </a>
+          <a className="btn btn-secondary" href={'tel:' + SALES_PHONES[0].href}>
+            <Phone size={15} aria-hidden="true" /> Call Sales
+          </a>
+        </div>
+      </div>
+      <div className="public-location-map">
+        <iframe
+          title="Ezytek Clean Pvt. Ltd. Location Map"
+          src={HEAD_OFFICE.embedUrl}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+        />
+      </div>
+    </div>
+  )
 }
 
 function youtubeId(value) {
@@ -1558,14 +1699,54 @@ function youtubeId(value) {
 
 export function WorkProofPage() {
   const request = useRequest('/workproof')
+  const productsReq = useRequest('/products?category=All')
   useSeo({
     title: 'Car Wash Machine Demonstrations & Installation Videos | Ezytek Clean',
     description: 'Watch real installation videos and live demonstrations of Ezytek Clean Automatic Car Wash Machines, Touchless Car Wash Systems, and High Pressure Washers.',
     canonical: '/workproof',
     jsonLd: [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Work Proof', path: '/workproof' }])],
   })
-  const videos = (request.data?.data || []).filter((video) => video.isActive !== false)
-    .map((video) => ({ ...video, youtubeId: youtubeId(video.youtubeUrl) })).filter((video) => video.youtubeId)
+  const productLookup = useMemo(() => {
+    const list = Array.isArray(productsReq.data?.data) ? productsReq.data.data : []
+    const byId = new Map()
+    const bySlug = new Map()
+    const byNorm = new Map()
+    const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+    for (const prod of list) {
+      if (!prod?._id) continue
+      byId.set(String(prod._id), prod)
+      const slug = slugifyProduct(prod.productName)
+      if (slug) bySlug.set(slug, prod)
+      const norm = normalize(prod.productName)
+      if (norm) byNorm.set(norm, prod)
+    }
+    return { byId, bySlug, byNorm, list, normalize }
+  }, [productsReq.data])
+
+  const videos = useMemo(() => {
+    return (request.data?.data || [])
+      .filter((video) => video.isActive !== false)
+      .map((video) => {
+        const yt = youtubeId(video.youtubeUrl)
+        if (!yt) return null
+        let matchedProduct = video.productId ? productLookup.byId.get(String(video.productId)) : null
+        if (!matchedProduct && video.title) {
+          const slug = slugifyProduct(video.title)
+          matchedProduct =
+            productLookup.bySlug.get(slug) ||
+            productLookup.byNorm.get(productLookup.normalize(video.title)) ||
+            productLookup.list.find((prod) => {
+              const pn = productLookup.normalize(prod.productName)
+              const vn = productLookup.normalize(video.title)
+              return pn && vn && (pn.includes(vn) || vn.includes(pn))
+            }) ||
+            null
+        }
+        return { ...video, youtubeId: yt, matchedProduct }
+      })
+      .filter(Boolean)
+  }, [request.data, productLookup])
+
   return <section className="container public-page">
     <header className="public-page-heading"><h1>See our equipment at work</h1>
       <p>Watch washing systems, pressure equipment demonstrations &amp; customer installations.</p>
@@ -1581,8 +1762,13 @@ export function WorkProofPage() {
         <div className="public-video-copy">
           <h2>{video.title || 'Work proof video'}</h2>
           {video.description && <p>{video.description}</p>}
-          {video.productId && (
-            <Link className="public-inline" to={productPath(video.title ? { _id: video.productId, productName: video.title } : video.productId)}>
+          {(video.matchedProduct || video.productId) && (
+            <Link
+              className="public-inline"
+              to={productPath(
+                video.matchedProduct || (video.title ? { _id: video.productId, productName: video.title } : video.productId),
+              )}
+            >
               View equipment <ArrowRight size={14} aria-hidden="true" />
             </Link>
           )}
@@ -1694,6 +1880,17 @@ export function InfoPage() {
         </div>
         <ContactForm />
       </div>
+      <section className="public-section">
+        <SectionHeading
+          badge="DEDICATED SUPPORT"
+          title="Customer, Technical & Repair Assistance"
+          subtitle="Reach the right Ezytek Clean desk directly for product queries, technical support, or repairs."
+        />
+        <SupportDeskGrid />
+      </section>
+      <section className="public-section">
+        <LocationMapCard />
+      </section>
     </section>
   }
   if (policy) {

@@ -56,12 +56,31 @@ function escapeAttr(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
-let sitemapCache = { xml: '', expiresAt: 0 }
+let sitemapCache = { xml: '', productCount: 0, expiresAt: 0 }
+let lastGoodSitemap = { xml: '', productCount: 0 }
+
+async function fetchProductsForSitemap() {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(`${target}/products?category=All`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!response.ok) continue
+      const payload = await response.json().catch(() => null)
+      const products = Array.isArray(payload?.data) ? payload.data : []
+      if (products.length > 0) return products
+    } catch {
+      // retry once on transient network / cold-start timeout
+    }
+  }
+  return []
+}
 
 async function buildDynamicSitemap() {
   const now = Date.now()
   if (sitemapCache.xml && sitemapCache.expiresAt > now) {
-    return sitemapCache.xml
+    return sitemapCache
   }
 
   const staticEntries = [
@@ -81,29 +100,31 @@ async function buildDynamicSitemap() {
     { path: '/terms-and-conditions', changefreq: 'yearly', priority: '0.4' },
   ]
 
+  const products = await fetchProductsForSitemap()
+  if (products.length === 0 && lastGoodSitemap.xml) {
+    // Serve last known good product sitemap rather than dropping products on a transient backend hiccup
+    sitemapCache = { ...lastGoodSitemap, expiresAt: now + 60 * 1000 }
+    return sitemapCache
+  }
+
+  const seenPaths = new Set(staticEntries.map((entry) => entry.path))
   const productEntries = []
-  try {
-    const response = await fetch(`${target}/products?category=All`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(4000),
-    })
-    if (response.ok) {
-      const payload = await response.json().catch(() => null)
-      const products = Array.isArray(payload?.data) ? payload.data : []
-      for (const product of products) {
-        if (!product?._id) continue
-        const slug = slugifyProduct(product.productName)
-        const lastmod = product.updatedAt ? new Date(product.updatedAt).toISOString().slice(0, 10) : null
-        productEntries.push({
-          path: '/product/' + encodeURIComponent(slug || product._id),
-          changefreq: 'weekly',
-          priority: '0.8',
-          lastmod,
-        })
-      }
+  for (const product of products) {
+    if (!product?._id) continue
+    const slug = slugifyProduct(product.productName)
+    let productPath = '/product/' + encodeURIComponent(slug || product._id)
+    if (seenPaths.has(productPath)) {
+      productPath = '/product/' + encodeURIComponent(product._id)
     }
-  } catch {
-    // Graceful fallback to static URLs if backend is temporarily unreachable
+    if (seenPaths.has(productPath)) continue
+    seenPaths.add(productPath)
+    const lastmod = product.updatedAt ? new Date(product.updatedAt).toISOString().slice(0, 10) : null
+    productEntries.push({
+      path: productPath,
+      changefreq: 'weekly',
+      priority: '0.8',
+      lastmod,
+    })
   }
 
   const urls = [...staticEntries, ...productEntries].map((entry) => {
@@ -120,8 +141,13 @@ async function buildDynamicSitemap() {
   })
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`
-  sitemapCache = { xml, expiresAt: now + 10 * 60 * 1000 }
-  return xml
+  const productCount = productEntries.length
+  const ttlMs = productCount > 0 ? 10 * 60 * 1000 : 30 * 1000
+  sitemapCache = { xml, productCount, expiresAt: now + ttlMs }
+  if (productCount > 0) {
+    lastGoodSitemap = { xml, productCount }
+  }
+  return sitemapCache
 }
 
 function buildVerificationTags() {
@@ -223,7 +249,7 @@ app.use((_req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https: http:; frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+    'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https: http:; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://maps.google.com https://www.google.com",
   })
   next()
 })
@@ -244,10 +270,11 @@ app.use('/api', allowApiRequest, createProxyMiddleware({
 }))
 
 app.get('/sitemap.xml', async (_req, res) => {
-  const xml = await buildDynamicSitemap()
+  const { xml, productCount } = await buildDynamicSitemap()
   res.set({
     'Content-Type': 'application/xml; charset=utf-8',
-    'Cache-Control': 'public, max-age=600',
+    'Cache-Control': productCount > 0 ? 'public, max-age=600' : 'no-cache',
+    'X-Sitemap-Products': String(productCount),
   })
   res.send(xml)
 })

@@ -189,23 +189,70 @@ function SetupPage() {
   useRequest('/products/setup')
   useSeo({
     title: 'Turnkey Car-Washing Setup & Bay Planning | Ezytek Clean',
-    description: 'Plan your commercial car-washing centre or dealership bay layout with turnkey Automatic Car Wash Machines and engineering guidance from Ezytek Clean Pvt. Ltd.',
+    description: 'Plan your commercial car-washing centre or dealership bay layout with turnkey Automatic Car Wash Machines, bay utility requirements, and engineering guidance from Ezytek Clean Pvt. Ltd.',
     canonical: '/setup',
     jsonLd: [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Car-Washing Setup', path: '/setup' }])],
   })
-  const href = whatsappUrl(SALES_PHONES[0].whatsapp, 'Hello, I would like to discuss a turnkey car-washing setup.')
+  const href = whatsappUrl(SALES_PHONES[0].whatsapp, 'Hello Ezytek Clean, I would like to plan a turnkey car-washing setup for my site.')
+  const steps = [
+    ['01. Site Survey & Layout', 'Share your plot dimensions and expected daily vehicle throughput. Our engineers prepare a bay layout with clear entry, wash zone, and exit clearances.'],
+    ['02. Civil, Water & Power Prep', 'We provide detailed drawings for civil foundations, drainage channels, 3-phase 415 V electrical supply (11–18 kW), and optional ETP water recycling (80–90% reuse).'],
+    ['03. Supply & Commissioning', 'Ezytek Clean delivers, assembles, calibrates high-pressure pumps, nozzles, foam/wax dosing, and PLC/HMI wash cycles on site.'],
+    ['04. Staff Training & Support', 'Hands-on operator training, maintenance schedules, spare parts availability, and dedicated after-sales technical and repair support.'],
+  ]
+  const baySpecs = [
+    ['Standard Automatic Bay Space', '6.0 × 3.8 × 3.2 m to 10 × 4 × 4 m (model dependent)'],
+    ['Electrical Supply', '3-Phase, 415 V, 50 Hz (11 kW – 18 kW connected load)'],
+    ['Water Supply & Recycling', '100–140 L/vehicle (up to 80–90% recyclable with ETP)'],
+    ['Suitable Operations', 'Commercial car-wash centres, OEM dealerships, fuel stations & fleet hubs'],
+  ]
   return <section className="container account-page">
-    <h1>Car-Washing Setup</h1>
+    <h1>Turnkey Car-Washing Setup</h1>
     <div className="setup-panel">
-      <img src="/assets/hero/wash-plant.webp" alt="" />
+      <img src="/assets/hero/wash-plant.webp" alt="Turnkey Automatic Car-Washing Plant Setup by Ezytek Clean" />
       <div className="setup-body">
-        <Badge>Coming Soon</Badge>
-        <h2>Your car-wash business, planned together.</h2>
-        <p>Speak with our team about your site dimensions, bay layout and equipment requirements.</p>
+        <Badge>Turnkey Bay Planning</Badge>
+        <h2>Your commercial car-wash business, engineered end to end.</h2>
+        <p>From bay layout drawings and utility planning to machine installation, calibration, and operator training, Ezytek Clean delivers complete car-washing setups globally.</p>
         <div className="text-links">
-          <a className="btn btn-primary" href={href} target="_blank" rel="noopener noreferrer">Discuss my setup</a>
+          <a className="btn btn-primary" href={href} target="_blank" rel="noopener noreferrer">Discuss my setup on WhatsApp</a>
           <Link className="btn btn-secondary" to="/catalog?category=Automatic%20Car%20Washer">View automatic car washers</Link>
         </div>
+      </div>
+    </div>
+
+    <div className="setup-section">
+      <h2>4-Step Turnkey Installation Process</h2>
+      <div className="setup-grid">
+        {steps.map(([title, copy]) => (
+          <article className="setup-card" key={title}>
+            <h3>{title}</h3>
+            <p>{copy}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+
+    <div className="setup-section">
+      <h2>Typical Site &amp; Utility Requirements</h2>
+      <dl className="setup-specs">
+        {baySpecs.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+
+    <div className="setup-section">
+      <h2>Recommended Setup Equipment</h2>
+      <div className="setup-links">
+        <Link className="btn btn-secondary" to="/catalog?category=Automatic%20Car%20Washer">Automatic Car Washers</Link>
+        <Link className="btn btn-secondary" to="/catalog?category=High%20Pressure%20Washer">High Pressure Washers</Link>
+        <Link className="btn btn-secondary" to="/catalog?category=Underbody%20%26%20Top%20Wash%20Cleaner">Underbody &amp; Top Wash</Link>
+        <Link className="btn btn-secondary" to="/catalog?category=ABC%20Setup">ABC Workshop Setup</Link>
+        <Link className="btn btn-primary" to="/info?topic=contact">Request Setup Consultation</Link>
       </div>
     </div>
   </section>
