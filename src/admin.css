@@ -691,3 +691,156 @@
   letter-spacing: .05em;
   color: var(--muted);
 }
+
+/* ─── Multi-role RBAC Pills, Guest Badges & Complaint Media ──────────────── */
+.admin-role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 6px 10px;
+}
+.admin-row .admin-role-pills {
+  margin: 0;
+}
+.admin-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 700;
+  background: #edf1f6;
+  color: #334e68;
+}
+.admin-role-pill[data-role="Admin"] {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.admin-role-pill[data-role="Support Manager"] {
+  background: #e0f2fe;
+  color: #075985;
+}
+.admin-role-pill[data-role="Sales Manager"] {
+  background: #dcfce7;
+  color: #166534;
+}
+.admin-guest-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: .7rem;
+  font-weight: 700;
+  color: #92400e;
+  background: #fef3c7;
+}
+.admin-readonly-pill,
+.admin-readonly-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: .78rem;
+  font-weight: 650;
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid var(--line);
+}
+.admin-customer-item + .admin-customer-item {
+  border-top: 1px solid var(--line);
+}
+.admin-role-editor {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #f8fbff;
+  border-top: 1px dashed var(--line);
+}
+.admin-role-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.admin-role-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: .84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin-role-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.admin-media-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+.admin-media-count span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.admin-media-section {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.admin-media-section > div > strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: .82rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+.admin-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+.admin-media-thumb {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #f3f6fb;
+}
+.admin-media-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.admin-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.admin-video-item {
+  display: grid;
+  gap: 8px;
+}
+.admin-video-item video {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 10px;
+  background: #0f172a;
+}

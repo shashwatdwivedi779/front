@@ -1,9 +1,15 @@
 import { useEffect } from 'react'
-import { isPriceOnRequestCategory } from './catalog'
+import { isPriceOnRequestCategory, productSlugPath } from './catalog'
+import {
+  buildProductSeo,
+  categoryPath,
+  DEFAULT_OG_IMAGE,
+  getCategorySeo,
+  SITE_NAME,
+  SITE_ORIGIN,
+} from './seoCatalog'
 
-export const SITE_ORIGIN = 'https://ezytekglobal.com'
-export const SITE_NAME = 'Ezytek Clean Pvt. Ltd.'
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/hero/wash-systems.webp`
+export { buildProductSeo, categoryPath, DEFAULT_OG_IMAGE, getCategorySeo, SITE_NAME, SITE_ORIGIN }
 
 export function toAbsoluteUrl(pathOrUrl) {
   if (!pathOrUrl || typeof pathOrUrl !== 'string') return `${SITE_ORIGIN}/`
@@ -23,27 +29,32 @@ export function organizationSchema() {
     logo: `${SITE_ORIGIN}/assets/brand/logo_op.webp`,
     image: DEFAULT_OG_IMAGE,
     foundingDate: '2012',
-    description: 'Ezytek Clean Pvt. Ltd. (Ezytek India) is a leading Car Washing Machine Manufacturer, Automatic Car Wash Plant Manufacturer, and Industrial Cleaning Equipment Supplier in India offering Automatic Car Washers, High Pressure Washers, Truck & Bus Washing Plants, Industrial Vacuum Cleaners, Floor Scrubbers, Triplex Plunger Pumps, and Car Wash Consumables.',
+    description:
+      'Indian manufacturer and global supplier of Automatic Car Washing Plants, Commercial Car Washing Machines, Turnkey Car Washing Setups, Steam Car Washers, High Pressure Washers, Industrial Vacuum Cleaners, Hydraulic Car Washing Lifts, Bus & Train Washing Plants, Floor Scrubbers, and Car Wash Cleaning Products.',
     knowsAbout: [
-      'Automatic Car Washer',
+      'Automatic Car Washing Plant',
       'Automatic Car Washing Machine',
-      'Automatic Car Wash Plant Manufacturer',
-      'High Pressure Washer Manufacturer',
+      'Car Washing Machine',
+      'Car Washing Setup',
+      'Touchless Car Wash Machine',
+      'Automatic Brush Car Wash Plant',
+      'Automatic Bike Wash Plant',
+      'High Pressure Car Washing Machine',
       'Industrial Pressure Washer',
       'Triplex Plunger Pump',
-      'Industrial Vacuum Cleaner Supplier',
-      'Underbody Car Washer',
-      'Heavy Vehicle Washing Plant Manufacturer',
-      'Truck Washing Plant',
-      'Bus Washing Plant',
-      'Railway Coach Washing Equipment',
+      'Steam Car Washer',
       'Industrial Steam Cleaner',
-      'ABC Washing Setup',
+      'Industrial Vacuum Cleaner',
+      'Car Dry Cleaning Machine',
+      'Underbody Car Washer',
+      'Hydraulic Car Washing Lift',
+      'Bus Washing Plant',
+      'Truck Washing Plant',
+      'Railway Coach Washing Equipment',
+      'ABC Workshop Setup',
       'Industrial Floor Scrubber',
       'Floor Sweeper Machine',
-      'Car Wash Consumables',
-      'Commercial Vehicle Washing Solution',
-      'Industrial Floor Cleaning Solutions',
+      'Car Wash Consumables & Cleaning Products',
     ],
     email: 'info@ezytekclean.com',
     telephone: '+91-9217175025',
@@ -108,6 +119,44 @@ export function organizationSchema() {
   }
 }
 
+export function localBusinessSchema() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    '@id': `${SITE_ORIGIN}/#localbusiness`,
+    name: SITE_NAME,
+    url: `${SITE_ORIGIN}/`,
+    image: DEFAULT_OG_IMAGE,
+    logo: `${SITE_ORIGIN}/assets/brand/logo_op.webp`,
+    telephone: '+91-9217175025',
+    email: 'info@ezytekclean.com',
+    priceRange: '₹₹–₹₹₹',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: '27, 28, 29/39, Amrit Steel Compound, South Side G.T. Road Industrial Area',
+      addressLocality: 'Ghaziabad',
+      addressRegion: 'Uttar Pradesh',
+      postalCode: '201001',
+      addressCountry: 'IN',
+    },
+    geo: {
+      '@type': 'GeoCoordinates',
+      latitude: 28.6415,
+      longitude: 77.4192,
+    },
+    openingHoursSpecification: [
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        opens: '09:00',
+        closes: '21:00',
+      },
+    ],
+    areaServed: ['IN', 'Worldwide'],
+    parentOrganization: { '@id': `${SITE_ORIGIN}/#organization` },
+  }
+}
+
 export function websiteSchema() {
   return {
     '@context': 'https://schema.org',
@@ -142,6 +191,7 @@ export function breadcrumbSchema(items) {
 }
 
 export function faqSchema(items) {
+  if (!Array.isArray(items) || !items.length) return null
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -156,11 +206,34 @@ export function faqSchema(items) {
   }
 }
 
+export function collectionPageSchema(meta, canonicalPath, products = []) {
+  const url = toAbsoluteUrl(canonicalPath)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: meta.h1 || meta.title,
+    description: meta.description,
+    url,
+    isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: products.length,
+      itemListElement: products.slice(0, 24).map((product, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: product.productName,
+        url: toAbsoluteUrl(productSlugPath(product)),
+      })),
+    },
+  }
+}
+
 export function productSchema(product, canonicalPath, resolvedImageUrl) {
   if (!product) return null
   const url = toAbsoluteUrl(canonicalPath)
   const image = resolvedImageUrl ? toAbsoluteUrl(resolvedImageUrl) : DEFAULT_OG_IMAGE
-  const isPriced = !isPriceOnRequestCategory(product.category) &&
+  const isPriced =
+    !isPriceOnRequestCategory(product.category) &&
     product.finalPrice != null &&
     product.finalPrice !== '' &&
     Number.isFinite(Number(product.finalPrice))
@@ -174,6 +247,7 @@ export function productSchema(product, canonicalPath, resolvedImageUrl) {
     image: [image],
     url,
     sku: product._id,
+    mpn: product._id,
     brand: {
       '@type': 'Brand',
       name: 'Ezytek Clean',
@@ -187,6 +261,16 @@ export function productSchema(product, canonicalPath, resolvedImageUrl) {
       url,
       priceCurrency: 'INR',
       price: String(Number(product.finalPrice)),
+      itemCondition: 'https://schema.org/NewCondition',
+      availability: 'https://schema.org/InStock',
+      seller: { '@id': `${SITE_ORIGIN}/#organization` },
+    }
+  } else {
+    schema.offers = {
+      '@type': 'Offer',
+      url,
+      priceCurrency: 'INR',
+      itemCondition: 'https://schema.org/NewCondition',
       availability: 'https://schema.org/InStock',
       seller: { '@id': `${SITE_ORIGIN}/#organization` },
     }
@@ -206,65 +290,19 @@ export function productSchema(product, canonicalPath, resolvedImageUrl) {
   return schema
 }
 
-const CATEGORY_SEO = {
-  'Automatic Car Washer': {
-    title: 'Automatic Car Washer & Automatic Car Washing Machine Manufacturer | Ezytek Clean India',
-    description: 'Ezytek Clean Pvt. Ltd. — Leading Automatic Car Wash Plant Manufacturer in India. Explore Touch-Free & Brush Automatic Car Washers and Automatic Car Washing Solutions for dealerships, wash centres, and commercial fleets.',
-  },
-  'High Pressure Washer': {
-    title: 'High Pressure Washer & Industrial Pressure Washer Manufacturer | Ezytek Clean India',
-    description: 'Heavy-duty High Pressure Washers and Industrial Pressure Washers from Ezytek Clean, a trusted High Pressure Washer Manufacturer in India for workshops, car wash bays, and factory cleaning.',
-  },
-  'Plunger Pump': {
-    title: 'High Pressure Plunger Pump & Triplex Plunger Pump Manufacturer | Ezytek Clean',
-    description: 'Precision-engineered High Pressure Plunger Pumps and Triplex Plunger Pumps by Ezytek Clean Pvt. Ltd. for industrial pressure washers, car washing plants, and commercial cleaning machines.',
-  },
-  'Dry Cleaner & Vacuum Cleaner': {
-    title: 'Industrial Vacuum Cleaner & Car Vacuum Cleaner Supplier India | Ezytek Clean',
-    description: 'High-suction Industrial Vacuum Cleaners, wet & dry Car Vacuum Cleaners, and upholstery dry cleaners from Ezytek Clean — trusted Industrial Vacuum Cleaner Supplier in India.',
-  },
-  'Underbody & Top Wash Cleaner': {
-    title: 'Underbody Car Washer & Top Wash System Manufacturer | Ezytek Clean India',
-    description: 'Automated Underbody Car Washers, chassis wash lances, and Top Wash Systems engineered by Ezytek Clean for thorough mud, salt, and grime removal in service centres and wash bays.',
-  },
-  'Heavy Vehicle Washing Plant': {
-    title: 'Truck Washing Plant, Bus Washing Plant & Heavy Vehicle Washing Plant Manufacturer | Ezytek Clean',
-    description: 'Turnkey Heavy Vehicle Washing Plant Manufacturer in India. Automated Bus Washing Plants, Truck Washing Plants, Commercial Vehicle Washing Solutions, and Railway Coach Washing Equipment by Ezytek Clean.',
-  },
-  'Steam Cleaner': {
-    title: 'Industrial Steam Cleaner & Car Steam Cleaner Machines | Ezytek Clean India',
-    description: 'Water-saving Industrial Steam Cleaners and Car Steam Cleaners by Ezytek Clean for vehicle interior detailing, engine degreasing, and commercial surface sanitation.',
-  },
-  'ABC Setup': {
-    title: 'ABC Washing Setup & Complete Car Wash Equipment Supplier India | Ezytek Clean',
-    description: 'Turnkey ABC Washing Setup packages including wheel alignment, tyre changer, nitrogen inflator, air compressor, and washing bays from Ezytek Clean Pvt. Ltd.',
-  },
-  Accessories: {
-    title: 'Car Wash Accessories & Pressure Washer Accessories | Ezytek Clean India',
-    description: 'Genuine Car Wash Accessories and Pressure Washer Accessories — foam lances, high-pressure hoses, spray guns, nozzles, and spare parts by Ezytek Clean.',
-  },
-  'Sweeper & Scrubber': {
-    title: 'Industrial Floor Scrubber & Floor Sweeper Machine | Ezytek Clean India',
-    description: 'Walk-behind and ride-on Industrial Floor Scrubbers, Floor Sweeper Machines, and Industrial Floor Cleaning Solutions for factories, warehouses, and malls by Ezytek Clean.',
-  },
-  'Consumable Items': {
-    title: 'Car Wash Consumables & Cleaning Chemicals Supplier | Ezytek Clean India',
-    description: 'Professional Car Wash Consumables, snow foam shampoos, degreasers, microfiber cloths, and Cleaning Chemicals supplied by Ezytek Clean Pvt. Ltd.',
-  },
-  Other: {
-    title: 'Industrial Cleaning Machines & Ezytek Cleaning Products | Ezytek Clean India',
-    description: 'Explore specialised Industrial Cleaning Machines, workshop utilities, and Ezytek Cleaning Products manufactured and supplied across India by Ezytek Clean Pvt. Ltd.',
-  },
-}
-
-export function getCategorySeo(category) {
-  if (category && Object.hasOwn(CATEGORY_SEO, category)) {
-    return CATEGORY_SEO[category]
-  }
-  return {
-    title: 'Ezytek Products | Industrial Cleaning Equipment & Car Wash Equipment Catalog India',
-    description: 'Browse Ezytek Clean’s complete catalog of Automatic Car Washers, High Pressure Washers, Triplex Plunger Pumps, Industrial Vacuum Cleaners, Bus & Truck Washing Plants, Floor Scrubbers, and Car Wash Consumables.',
-  }
+export function videoSchemasForProduct(product, productVideos = []) {
+  if (!product || !Array.isArray(productVideos) || !productVideos.length) return []
+  return productVideos.slice(0, 4).map((video, index) => ({
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name: productVideos.length > 1 ? `${product.productName} — Demo Video ${index + 1}` : `${product.productName} — Working Demonstration`,
+    description: video.description || `${product.productName} (${product.category}) live working demonstration by ${SITE_NAME}.`,
+    thumbnailUrl: `https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtubeId}`,
+    contentUrl: `https://www.youtube.com/watch?v=${video.youtubeId}`,
+    uploadDate: (product.updatedAt || product.createdAt || '2026-01-01T00:00:00Z').slice(0, 10),
+    publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+  }))
 }
 
 function upsertMeta(attr, name, content) {
@@ -312,9 +350,10 @@ function setJsonLd(schemas) {
 export function useSeo({
   title,
   description,
+  keywords = '',
   canonical = '/',
   image = DEFAULT_OG_IMAGE,
-  imageAlt = 'Ezytek Clean industrial cleaning and automatic car wash equipment',
+  imageAlt = 'Automatic car washing plant and industrial cleaning equipment by Ezytek Clean',
   type = 'website',
   noIndex = false,
   jsonLd = [],
@@ -330,6 +369,7 @@ export function useSeo({
 
     if (title) document.title = title
     upsertMeta('name', 'description', description)
+    if (keywords) upsertMeta('name', 'keywords', keywords)
     upsertMeta('name', 'robots', robotsValue)
 
     upsertMeta('property', 'og:type', type)
@@ -356,8 +396,8 @@ export function useSeo({
       upsertLink('alternate', canonicalUrl, { hreflang: 'x-default' })
     }
 
-    const baseSchemas = noIndex ? [] : [organizationSchema(), websiteSchema()]
+    const baseSchemas = noIndex ? [] : [organizationSchema(), localBusinessSchema(), websiteSchema()]
     const parsedExtra = JSON.parse(serializedSchemas)
     setJsonLd([...baseSchemas, ...(Array.isArray(parsedExtra) ? parsedExtra : [parsedExtra])])
-  }, [title, description, canonical, image, imageAlt, type, noIndex, serializedSchemas])
+  }, [title, description, keywords, canonical, image, imageAlt, type, noIndex, serializedSchemas])
 }

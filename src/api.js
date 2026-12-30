@@ -95,8 +95,9 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
 
 export function assetUrl(value) {
   const first = Array.isArray(value) ? value[0] : value
-  if (typeof first !== 'string' || !first.trim()) return ''
-  const link = first.trim()
+  const raw = typeof first === 'object' && first !== null ? (first.url || first.key || '') : first
+  if (typeof raw !== 'string' || !raw.trim()) return ''
+  const link = raw.trim()
   if (/[\x00-\x1f\\]/.test(link)) return ''
 
   if (/^https?:\/\//i.test(link)) {

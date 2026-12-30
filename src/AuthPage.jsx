@@ -2,19 +2,21 @@ import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from './api'
+import { getUserPermissions } from './catalog'
 import { useAuth, useToast } from './context'
 import { useSeo } from './seo'
 import { Loading } from './shared'
 
-function destination(value, role) {
+function destination(value, user) {
+  const isStaff = getUserPermissions(user).isStaff
   if (typeof value === 'string' && value.startsWith('/') &&
       !value.startsWith('//') && !/[\\\x00-\x1f]/.test(value) &&
       value.split(/[?#]/)[0] !== '/login') {
-    return role === 'Admin' && value.startsWith('/quote/')
+    return isStaff && value.startsWith('/quote/')
       ? value.replace('/quote/', '/product/')
       : value
   }
-  return role === 'Admin' ? '/admin' : '/account'
+  return isStaff ? '/admin' : '/account'
 }
 
 function Field({ label, ...input }) {
@@ -144,7 +146,7 @@ export function AuthPage() {
 
       const session = await authenticate(path, body)
       toast(signup ? 'Your account is ready.' : 'Signed in.')
-      navigate(destination(state?.from, session.role), { replace: true })
+      navigate(destination(state?.from, session), { replace: true })
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -153,12 +155,12 @@ export function AuthPage() {
   }
 
   if (status === 'loading') return <Loading label="Checking session…" />
-  if (user) return <Navigate to={destination(state?.from, user.role)} replace />
+  if (user) return <Navigate to={destination(state?.from, user)} replace />
 
   let title = 'Welcome back'
   if (signup) title = otpStep ? 'Check your inbox' : 'Create your account'
   if (forgot) title = otpStep ? 'Reset your password' : 'Forgot password'
-  if (mode === 'admin') title = 'Administrator sign in'
+  if (mode === 'admin') title = 'Staff / Administrator sign in'
 
   return <section className="container account-page">
     <div className="form-panel auth-panel">
@@ -213,7 +215,7 @@ export function AuthPage() {
         <button type="button" className="text-button" disabled={pending || cooldown > 0} onClick={resend}>{cooldown > 0 ? 'Resend in ' + cooldown + 's' : 'Resend code'}</button>
         <button type="button" className="text-button" disabled={pending} onClick={() => { setOtpStep(false); setError('') }}>Edit details</button>
       </div> : !forgot && <button type="button" className="text-button auth-switch" disabled={pending}
-        onClick={() => switchMode(mode === 'admin' ? 'login' : 'admin')}>{mode === 'admin' ? 'Customer sign in' : 'Administrator sign in'}</button>}
+        onClick={() => switchMode(mode === 'admin' ? 'login' : 'admin')}>{mode === 'admin' ? 'Customer / Manager sign in' : 'Administrator sign in'}</button>}
     </div>
   </section>
 }

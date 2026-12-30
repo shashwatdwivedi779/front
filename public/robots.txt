@@ -8,6 +8,8 @@ Disallow: /saved
 Disallow: /quotes
 Disallow: /orders
 Disallow: /complaints
+Disallow: /track
+Disallow: /reset-password
 Disallow: /quote/
 Disallow: /api/
 

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { CATEGORY_SEO_LIST, slugifyProduct } from '../src/seoCatalog.js'
 import { backendOrigin } from '../web-config.mjs'
 
 try {
@@ -13,32 +14,8 @@ const target = backendOrigin(process.env.BACKEND_URL)
 const siteOrigin = (process.env.SITE_URL || 'https://ezytekglobal.com').replace(/\/+$/, '')
 const outPath = fileURLToPath(new URL('../public/sitemap.xml', import.meta.url))
 
-const PRODUCT_CATEGORIES = [
-  'Automatic Car Washer',
-  'High Pressure Washer',
-  'Plunger Pump',
-  'Dry Cleaner & Vacuum Cleaner',
-  'Underbody & Top Wash Cleaner',
-  'Heavy Vehicle Washing Plant',
-  'Steam Cleaner',
-  'ABC Setup',
-  'Accessories',
-  'Sweeper & Scrubber',
-  'Consumable Items',
-  'Other',
-]
-
-function slugifyProduct(name) {
-  return String(name || '')
-    .toLowerCase()
-    .trim()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
 function escapeXml(value) {
-  return String(value)
+  return String(value ?? '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
@@ -50,15 +27,15 @@ async function main() {
   const staticEntries = [
     { path: '/', changefreq: 'weekly', priority: '1.0' },
     { path: '/catalog', changefreq: 'daily', priority: '0.9' },
-    ...PRODUCT_CATEGORIES.map((category) => ({
-      path: '/catalog?category=' + encodeURIComponent(category),
+    { path: '/setup', changefreq: 'weekly', priority: '0.9' },
+    ...CATEGORY_SEO_LIST.map((entry) => ({
+      path: `/${entry.slug}`,
       changefreq: 'weekly',
-      priority: '0.85',
+      priority: '0.9',
     })),
     { path: '/workproof', changefreq: 'weekly', priority: '0.8' },
-    { path: '/setup', changefreq: 'monthly', priority: '0.7' },
     { path: '/info?topic=about', changefreq: 'monthly', priority: '0.7' },
-    { path: '/info?topic=industries', changefreq: 'monthly', priority: '0.7' },
+    { path: '/info?topic=industries', changefreq: 'monthly', priority: '0.75' },
     { path: '/info?topic=contact', changefreq: 'monthly', priority: '0.8' },
     { path: '/privacy-policy', changefreq: 'yearly', priority: '0.4' },
     { path: '/terms-and-conditions', changefreq: 'yearly', priority: '0.4' },
@@ -96,28 +73,34 @@ async function main() {
     if (seenPaths.has(productPath)) continue
     seenPaths.add(productPath)
     const lastmod = product.updatedAt ? new Date(product.updatedAt).toISOString().slice(0, 10) : null
+    const image = product.main_image && /^https?:\/\//i.test(product.main_image) ? product.main_image : null
     productEntries.push({
       path: productPath,
       changefreq: 'weekly',
       priority: '0.8',
       lastmod,
+      image,
+      title: product.productName,
     })
   }
 
   const urls = [...staticEntries, ...productEntries].map((entry) => {
     const loc = escapeXml(`${siteOrigin}${entry.path}`)
     const lastmodTag = entry.lastmod ? `\n    <lastmod>${escapeXml(entry.lastmod)}</lastmod>` : ''
+    const imageTag = entry.image
+      ? `\n    <image:image>\n      <image:loc>${escapeXml(entry.image)}</image:loc>\n      <image:title>${escapeXml(entry.title || '')}</image:title>\n    </image:image>`
+      : ''
     return `  <url>
     <loc>${loc}</loc>
     <xhtml:link rel="alternate" hreflang="en-IN" href="${loc}" />
     <xhtml:link rel="alternate" hreflang="en" href="${loc}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />${lastmodTag}
+    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />${lastmodTag}${imageTag}
     <changefreq>${entry.changefreq}</changefreq>
     <priority>${entry.priority}</priority>
   </url>`
   })
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml"\n        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`
   fs.writeFileSync(outPath, xml, 'utf8')
   console.log(`[sitemap] Generated public/sitemap.xml with ${staticEntries.length} static + ${productEntries.length} product URLs (${staticEntries.length + productEntries.length} total).`)
 }

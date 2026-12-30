@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, assetUrl } from './api'
-import { isObjectId, isPriceOnRequestCategory, PRODUCT_CATEGORIES, productSlugPath, SALES_PHONES, slugifyProduct, whatsappUrl } from './catalog'
+import { formatQuotationId, getUserPermissions, isObjectId, isPriceOnRequestCategory, PRODUCT_CATEGORIES, productSlugPath, SALES_PHONES, slugifyProduct, whatsappUrl } from './catalog'
 import {
   applyNewYearDiscount,
   isNewYearAutoWasher,
@@ -20,14 +20,24 @@ import {
   NewYearPriceNote,
 } from './newYear'
 import { useAuth, useToast } from './context'
-import { breadcrumbSchema, faqSchema, getCategorySeo, productSchema, useSeo } from './seo'
+import {
+  breadcrumbSchema,
+  buildProductSeo,
+  collectionPageSchema,
+  faqSchema,
+  getCategorySeo,
+  productSchema,
+  useSeo,
+  videoSchemasForProduct,
+} from './seo'
+import { CATEGORY_SEO_LIST, categoryPath, HOME_SEO, WORKPROOF_SEO } from './seoCatalog'
 import { useRequest } from './useRequest'
 import './public.css'
 
 const placeholder = '/assets/placeholders/product-placeholder.svg'
 const productPath = (productOrId) => productSlugPath(productOrId)
 const quotePath = (id) => '/quote/' + encodeURIComponent(id)
-const catalogPath = (category) => '/catalog?category=' + encodeURIComponent(category)
+const catalogPath = (category) => categoryPath(category)
 const adminProductPath = (id) => '/admin/product?id=' + encodeURIComponent(id)
 const automaticWasher = PRODUCT_CATEGORIES[0]
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
@@ -264,9 +274,10 @@ function ProductGrid({ products, shortlist, compact = false }) {
 
 const pageSize = 12
 
-export function CatalogPage() {
+export function CatalogPage({ presetCategory = null } = {}) {
   const [params, setParams] = useSearchParams()
-  const category = params.get('category') || 'All'
+  const navigate = useNavigate()
+  const category = presetCategory || params.get('category') || 'All'
   const query = params.get('search') || ''
   // Always fetch once via shared cached '/products?category=All' and filter client-side for instant category switching
   const request = useRequest('/products?category=All')
@@ -284,7 +295,7 @@ export function CatalogPage() {
         })
       : allProducts.filter((product) => product.category === category)
     return categoryFiltered.filter((product) => !normalized ||
-      [product.productName, product.category].some((value) => typeof value === 'string' && value.toLowerCase().includes(normalized)))
+      [product.productName, product.category, product.description].some((value) => typeof value === 'string' && value.toLowerCase().includes(normalized)))
   }, [request.data, category, normalized])
   const pages = Math.max(1, Math.ceil(matches.length / pageSize))
   const activePage = Math.min(pages, Math.max(1, Math.floor(Number(params.get('page')) || 1)))
@@ -296,20 +307,30 @@ export function CatalogPage() {
   useSeo({
     title: seoMeta.title,
     description: seoMeta.description,
+    keywords: seoMeta.keywords,
     canonical: canonicalUrl,
     noIndex: Boolean(query) || activePage > 1,
-    jsonLd: breadcrumbSchema(
-      category === 'All'
-        ? [{ name: 'Home', path: '/' }, { name: 'Equipment Catalog', path: '/catalog' }]
-        : [{ name: 'Home', path: '/' }, { name: 'Equipment Catalog', path: '/catalog' }, { name: category, path: canonicalUrl }],
-    ),
+    jsonLd: [
+      breadcrumbSchema(
+        category === 'All'
+          ? [{ name: 'Home', path: '/' }, { name: 'Equipment Catalog', path: '/catalog' }]
+          : [{ name: 'Home', path: '/' }, { name: 'Equipment Catalog', path: '/catalog' }, { name: category, path: canonicalUrl }],
+      ),
+      collectionPageSchema(seoMeta, canonicalUrl, matches),
+      faqSchema(seoMeta.faqs),
+    ].filter(Boolean),
   })
 
   function update(nextCategory, nextQuery, page = 1) {
-    const next = {}
-    if (nextCategory !== 'All') next.category = nextCategory
-    if (nextQuery) next.search = nextQuery
-    if (page > 1) next.page = String(page)
+    const targetPath = nextCategory === 'All' ? '/catalog' : catalogPath(nextCategory)
+    const next = new URLSearchParams()
+    if (nextQuery) next.set('search', nextQuery)
+    if (page > 1) next.set('page', String(page))
+    const qs = next.toString()
+    if (presetCategory || targetPath !== '/catalog') {
+      navigate(qs ? `${targetPath}?${qs}` : targetPath)
+      return
+    }
     setParams(next)
   }
 
@@ -320,15 +341,28 @@ export function CatalogPage() {
   }
 
   return <section className="container public-page">
+    <nav className="public-breadcrumb" aria-label="Breadcrumb">
+      <Link to="/">Home</Link>
+      <span aria-hidden="true">/</span>
+      {category === 'All' ? (
+        <span aria-current="page">Equipment Catalog</span>
+      ) : (
+        <>
+          <Link to="/catalog">Catalog</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{category}</span>
+        </>
+      )}
+    </nav>
     <header className="public-page-heading">
-      <h1>{category === 'All' ? 'Industrial Cleaning & Car Wash Equipment Catalog' : category}</h1>
+      <h1>{seoMeta.h1 || (category === 'All' ? 'Car Washing Machines & Industrial Cleaning Equipment Catalog' : category)}</h1>
       <p>{seoMeta.description}</p>
     </header>
     <div className="public-catalog-tools">
       <form key={query} className="public-search-row" onSubmit={submitSearch}>
         <label className="public-search">
           <Search size={18} aria-hidden="true" />
-          <input type="search" name="search" aria-label="Search equipment" placeholder="Search machine, category…" maxLength={150} defaultValue={query} />
+          <input type="search" name="search" aria-label="Search equipment" placeholder="Search car washing machine, steam washer, pressure washer…" maxLength={150} defaultValue={query} />
         </label>
         <button className="btn btn-primary">Search</button>
       </form>
@@ -338,19 +372,49 @@ export function CatalogPage() {
       </div>
       {!request.loading && !request.error && <div className="public-catalog-caption">
         <p>{matches.length} {matches.length === 1 ? 'product' : 'products'}{category === 'All' ? '' : ' in ' + category}</p>
-        {(category !== 'All' || query) && <button className="public-text-button" onClick={() => setParams({})}>Clear filters</button>}
+        {(category !== 'All' || query) && <button className="public-text-button" onClick={() => update('All', '')}>Clear filters</button>}
       </div>}
       {category === automaticWasher && <NewYearDetailCallout product={{ category: automaticWasher }} />}
     </div>
     <RequestState request={request} label="Loading equipment…" skeleton={<ProductGridSkeleton count={8} />} />
     {!request.loading && !request.error && (products.length
       ? <ProductGrid products={products} shortlist={shortlist} />
-      : <Empty title="No equipment found"><button className="btn btn-secondary" onClick={() => setParams({})}>Show all equipment</button></Empty>)}
+      : <Empty title="No equipment found"><button className="btn btn-secondary" onClick={() => update('All', '')}>Show all equipment</button></Empty>)}
     {!request.loading && !request.error && pages > 1 && <nav className="public-pagination" aria-label="Catalog pages">
       <button className="btn btn-secondary" disabled={activePage <= 1} onClick={() => update(category, query, activePage - 1)}><ArrowLeft size={16} aria-hidden="true" />Previous</button>
       <span>Page {activePage} of {pages}</span>
       <button className="btn btn-secondary" disabled={activePage >= pages} onClick={() => update(category, query, activePage + 1)}>Next<ArrowRight size={16} aria-hidden="true" /></button>
     </nav>}
+    {seoMeta.buyerGuide && (
+      <section className="public-panel public-seo-guide" aria-labelledby="category-guide-heading">
+        <h2 id="category-guide-heading">{seoMeta.buyerGuide.heading}</h2>
+        <p className="public-seo-intro">{seoMeta.buyerGuide.intro}</p>
+        {Array.isArray(seoMeta.buyerGuide.highlights) && seoMeta.buyerGuide.highlights.length > 0 && (
+          <ul className="public-seo-highlights">
+            {seoMeta.buyerGuide.highlights.map((point) => (
+              <li key={point}><CheckCircle2 size={15} aria-hidden="true" /><span>{point}</span></li>
+            ))}
+          </ul>
+        )}
+        <div className="public-seo-actions">
+          <Link className="btn btn-primary" to="/setup">Plan Complete Car Washing Setup <ArrowRight size={15} aria-hidden="true" /></Link>
+          <Link className="btn btn-secondary" to="/info?topic=contact">Get Factory-Direct Quotation</Link>
+        </div>
+      </section>
+    )}
+    {Array.isArray(seoMeta.faqs) && seoMeta.faqs.length > 0 && (
+      <section className="public-seo-faqs" aria-labelledby="category-faq-heading">
+        <h2 id="category-faq-heading">Frequently Asked Questions — {category}</h2>
+        <div className="public-faq-list">
+          {seoMeta.faqs.map((faq) => (
+            <details className="public-faq-item" key={faq.question}>
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    )}
   </section>
 }
 
@@ -404,16 +468,15 @@ export function ProductPage() {
     }))
     .filter((video) => video.youtubeId)
   const discount = product ? discountFor(product) : 0
-  const isAdmin = shortlist.user?.role === 'Admin'
+  const isAdmin = getUserPermissions(shortlist.user).isAdmin
   const canonicalProductUrl = product ? productPath(product) : productPath(id)
   const primaryImageUrl = images[0] ? assetUrl(images[0]) : undefined
-  const productDescription = product
-    ? `${product.productName} (${product.category}) by Ezytek Clean Pvt. Ltd. ${(product.description || product.specifications || '').replace(/\s+/g, ' ').trim()}`.slice(0, 160)
-    : 'View industrial cleaning machine specifications and request a quotation from Ezytek Clean Pvt. Ltd.'
+  const productSeo = buildProductSeo(product, canonicalProductUrl)
 
   useSeo({
-    title: product ? `${product.productName} | ${product.category} | Ezytek Clean` : 'Equipment Details | Ezytek Clean',
-    description: productDescription,
+    title: productSeo.title,
+    description: productSeo.description,
+    keywords: productSeo.keywords,
     canonical: canonicalProductUrl,
     type: 'product',
     image: primaryImageUrl,
@@ -427,6 +490,7 @@ export function ProductPage() {
             { name: product.category, path: catalogPath(product.category) },
             { name: product.productName, path: canonicalProductUrl },
           ]),
+          ...videoSchemasForProduct(product, productVideos),
         ]
       : [],
   })
@@ -587,23 +651,26 @@ export function QuotePage() {
     canonical: quotePath(id),
     noIndex: true,
   })
-  const master = user?.role === 'Admin' && !user._id && !user.id
-  const request = useRequest(user && !master ? '/costomer/quote/' + encodeURIComponent(id) : null)
+  const request = useRequest(id ? '/costomer/quote/' + encodeURIComponent(id) : null)
   const product = request.data?.data
-  if (status === 'ready' && !user) return <Navigate replace to="/login" state={{ from: quotePath(id) }} />
   return <section className="container public-page">
     <Link className="public-inline" to={product ? productPath(product) : productPath(id)}><ArrowLeft size={17} aria-hidden="true" /> Back to product</Link>
     <h1>Request a quotation</h1>
-    {master && <Empty title="Sign in with a customer account to request a quotation" />}
-    <RequestState request={{ ...request, loading: status === 'loading' || request.loading }} label="Preparing quotation form…" />
-    {product && <QuoteForm key={product._id} product={product} email={user?.email || ''} userName={user?.userName || ''} />}
+    {!user && status === 'ready' && (
+      <p className="public-muted" style={{ marginBottom: 14 }}>
+        No registration required — submit directly as a guest and track your status anytime with your unique Quotation ID.
+      </p>
+    )}
+    <RequestState request={request} label="Preparing quotation form…" />
+    {product && <QuoteForm key={product._id} product={product} user={user} email={user?.email || ''} userName={user?.userName || ''} />}
   </section>
 }
 
-function QuoteForm({ product, email, userName }) {
+function QuoteForm({ product, user, email, userName }) {
   const navigate = useNavigate()
   const [quantity, setQuantity] = useState('1')
   const [submitting, setSubmitting] = useState(false)
+  const [submittedQuote, setSubmittedQuote] = useState(null)
   const [error, setError] = useState('')
   const submitLock = useRef(false)
   const toast = useToast()
@@ -633,10 +700,10 @@ function QuoteForm({ product, email, userName }) {
     try {
       const result = await api('/costomer/quote', { method: 'POST', body: contact })
       const created = result.data || {}
-      const refCode = created._id ? 'EZ-' + String(created._id).slice(-6).toUpperCase() : ''
+      const refCode = formatQuotationId(created)
       const waText = [
         'Hello Ezytek Clean, I have submitted a quotation request.',
-        refCode ? `Quotation Ref: ${refCode}` : '',
+        refCode ? `Quotation ID: ${refCode}` : '',
         `Product: ${product.productName}`,
         `Quantity: ${contact.quantity}`,
         `Name: ${contact.name}`,
@@ -646,23 +713,68 @@ function QuoteForm({ product, email, userName }) {
       ].filter(Boolean).join('\n')
       const waHref = whatsappUrl('919217175025', waText)
 
-      toast('Quotation request submitted. Opening WhatsApp…')
-      navigate('/quotes', {
-        replace: true,
-        state: {
-          recentQuote: { ...created, product },
-          whatsappHref: waHref,
-        },
-      })
-      window.setTimeout(() => {
-        window.location.assign(waHref)
-      }, 150)
+      if (user && !getUserPermissions(user).isStaff) {
+        toast(`Quotation ${refCode} submitted. Opening WhatsApp…`)
+        navigate('/quotes', {
+          replace: true,
+          state: {
+            recentQuote: { ...created, product },
+            whatsappHref: waHref,
+          },
+        })
+        window.setTimeout(() => {
+          window.location.assign(waHref)
+        }, 150)
+      } else {
+        setSubmittedQuote({ refCode, waHref, quote: created })
+        toast(`Quotation ${refCode} submitted! Save your Quotation ID to track status.`)
+        window.open(waHref, '_blank', 'noopener,noreferrer')
+      }
     } catch (failure) {
       setError(failure.message || 'Could not send your request.')
     } finally {
       submitLock.current = false
       setSubmitting(false)
     }
+  }
+
+  if (submittedQuote) {
+    return (
+      <div className="public-panel" style={{ maxWidth: 640, display: 'grid', gap: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <CheckCircle2 size={24} color="#16a34a" aria-hidden="true" />
+          <h2 style={{ margin: 0 }}>Quotation Request Submitted</h2>
+        </div>
+        <p className="public-muted" style={{ margin: 0 }}>
+          Save your unique Quotation ID below to check live status updates anytime — no login needed.
+        </p>
+        <div style={{ padding: '14px 16px', borderRadius: 12, background: 'var(--bg)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <small className="public-muted" style={{ display: 'block' }}>Your Quotation ID</small>
+            <strong style={{ fontSize: '1.25rem', letterSpacing: '0.03em' }}>{submittedQuote.refCode}</strong>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              navigator.clipboard?.writeText(submittedQuote.refCode).catch(() => {})
+              toast('Quotation ID copied!')
+            }}
+          >
+            Copy ID
+          </button>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <a className="btn btn-primary" href={submittedQuote.waHref} target="_blank" rel="noopener noreferrer">
+            Continue on WhatsApp <ArrowRight size={16} aria-hidden="true" />
+          </a>
+          <Link className="btn btn-secondary" to={'/track?type=quotation&id=' + encodeURIComponent(submittedQuote.refCode)}>
+            Track Quotation Status
+          </Link>
+          <Link className="btn btn-secondary" to="/catalog">Browse More Equipment</Link>
+        </div>
+      </div>
+    )
   }
 
   return <div className="public-quote-layout">
@@ -716,13 +828,13 @@ export function SavedPage() {
 
 const slides = [
   {
-    eyebrow: 'INDUSTRIAL CLEANING EXCELLENCE',
-    title: 'Advanced Cleaning Solutions for Every Industry',
-    description: 'Discover innovative cleaning equipment, automated washing systems and industrial machinery engineered for maximum efficiency, uptime, and performance.',
+    eyebrow: 'AUTOMATIC CAR WASHING PLANTS & CLEANING MACHINES',
+    title: 'Automatic Car Washing Plants, Car Washing Machines & Cleaning Equipment',
+    description: 'Factory-direct Touchless & Brush Automatic Car Wash Plants, Commercial High Pressure Washers, Steam Car Washers, Vacuum Cleaners, Hydraulic Lifts & Turnkey Car Washing Setups across India.',
     image: 'wash-systems.webp',
-    action: 'Explore Products',
-    secondaryLabel: 'Request a Quote',
-    secondaryTo: '/info?topic=contact',
+    action: 'Explore Equipment',
+    secondaryLabel: 'Plan Car Wash Setup',
+    secondaryTo: '/setup',
   },
   {
     eyebrow: 'PRECISION ENGINEERING',
@@ -970,32 +1082,32 @@ const government = [
 ]
 const homeFaqs = [
   {
-    question: 'What types of Automatic Car Wash Machines does Ezytek Clean manufacture?',
-    answer: 'Ezytek Clean Pvt. Ltd. manufactures Non-Contact (Touchless) Car Wash Machines using high-pressure water jets and foam systems, as well as Automatic Brush Car Wash Systems, Underbody & Top Wash Cleaners, and Heavy Vehicle Washing Plants for buses, trucks, and fleets.',
+    question: 'What is the cost of setting up an Automatic Car Washing Plant or Car Washing Setup in India?',
+    answer: 'Commercial car washing setup costs depend on whether you choose a manual high-pressure bay (3HP–5HP pressure washer, vacuum cleaner, foam cannon & lift), a Touchless Single/Double Arm Jet Car Wash Plant, or a 6-stage Automatic Brush Car Wash Plant with contour dryer and ETP water recycling. Request a factory-direct quotation from Ezytek Clean for exact project pricing.',
   },
   {
-    question: 'How does a Non-Contact / Touchless Car Wash Machine protect vehicle paint?',
-    answer: 'A touchless car wash machine cleans vehicles using calibrated foam application and high-pressure water jets without physical brushes touching the paint surface, helping car wash centres and dealerships deliver fast, consistent washes.',
+    question: 'Which High Pressure Car Washing Machine is best for a commercial car wash station?',
+    answer: 'For daily commercial car wash operations, a 3HP to 7.5HP High Pressure Car Washing Machine (140–200 Bar) with a brass-head triplex ceramic plunger pump and copper induction motor delivers continuous-duty cleaning without overheating. For heavy vehicles and factory washdowns, 10HP to 20HP industrial pressure washers are recommended.',
   },
   {
-    question: 'Do you supply High Pressure Water Compressors and commercial pressure washers?',
-    answer: 'Yes. We supply heavy-duty High Pressure Washers, High Pressure Water Compressors, triplex Plunger Pumps, commercial Dry & Vacuum Cleaners, Steam Cleaners, and genuine spare accessories for workshops and industrial facilities.',
+    question: 'What is a Steam Car Washer used for and how much water does it save?',
+    answer: 'An Electric (3kW–12kW) or Diesel Steam Car Washer uses 8–10 Bar pressurized dry/wet steam to wash car exteriors, degrease engines, and sanitize AC vents and upholstery using just 3–6 litres of water per vehicle — ideal for eco-friendly detailing studios and water-scarce zones.',
   },
   {
-    question: 'Does Ezytek Clean provide site layout guidance, installation, and after-sales support?',
-    answer: 'Yes. Our engineering team assists buyers from equipment selection and bay layout discussion through installation guidance, operator training, and after-sales spare parts support across India and international destinations.',
+    question: 'Touchless Automatic Car Wash Machine vs Automatic Brush Car Wash Plant — which should I choose?',
+    answer: 'Touchless Jet Arm car wash machines clean using high-pressure jets and snow foam without touching vehicle paint (ideal for luxury cars and detailing studios), while soft-foam Automatic Brush Car Wash Plants provide rapid mechanical scrubbing for heavily mudded SUVs and high-volume dealership service bays.',
   },
   {
-    question: 'Does Ezytek Clean supply Truck Washing Plants, Bus Washing Plants, and Railway Coach Washing Equipment?',
-    answer: 'Yes. Ezytek Clean Pvt. Ltd. is a leading Heavy Vehicle Washing Plant Manufacturer in India supplying turnkey Bus Washing Systems, Truck Washing Equipment, Commercial Vehicle Washing Solutions, and Railway Coach Washing Equipment for transport depots and Indian Railways.',
+    question: 'Do you supply Hydraulic Car Washing Lifts, Underbody Washers, and ABC Workshop Setups?',
+    answer: 'Yes. We manufacture Robotic Underbody Car Washers (3 to 18 nozzles), Rotating Underbody Lances, Single Post & Scissor Hydraulic Car Washing Lifts, BOOM 360 swivel arms, and complete ABC Garage Setups (3D Wheel Alignment, Wheel Balancer, Tyre Changer, Air Compressor & Nitrogen Inflator).',
   },
   {
-    question: 'Do you also manufacture Industrial Floor Scrubbers, Sweepers, and Car Wash Consumables?',
-    answer: 'Yes. Along with Automatic Car Washers, High Pressure Washers, Triplex Plunger Pumps, and Industrial Vacuum Cleaners, Ezytek Clean supplies Industrial Floor Scrubbers, Floor Sweeper Machines, Industrial Steam Cleaners, ABC Washing Setups, Pressure Washer Accessories, and Car Wash Consumables.',
+    question: 'Do you supply Bus Washing Plants, Truck Washing Plants, Floor Scrubbers, and Cleaning Products?',
+    answer: 'Yes. Ezytek Clean Pvt. Ltd. manufactures Automatic Bus Washing Plants, Truck & Railway/Metro Train Washing Systems, Walk-Behind & Ride-On Industrial Floor Scrubbers & Sweepers, Industrial Wet & Dry Vacuum Cleaners (15L–80L), and Car Wash Consumables (Snow Foam, Jet Wax, Degreasers & Microfiber tools).',
   },
   {
-    question: 'How can Indian and international buyers request a quotation from Ezytek Clean?',
-    answer: 'Select any equipment in our catalog and click Request a Quotation, or contact Ezytek Clean Pvt. Ltd. sales directly at +91-9217175025, +91-9217177088, or info@ezytekclean.com with your site location and required capacity.',
+    question: 'Does Ezytek Clean provide turnkey installation, training, and spare parts across India and globally?',
+    answer: 'Yes. Our engineering team provides site layout planning, utility drawings, on-site installation, operator training, and pan-India & export spare parts support. Contact sales at +91-9217175025, +91-9217177088, or info@ezytekclean.com.',
   },
 ]
 
@@ -1323,8 +1435,9 @@ export function HomePage() {
   const request = useRequest('/products?category=All')
   const shortlist = useShortlist()
   useSeo({
-    title: 'Ezytek Clean | Automatic Car Washing Machine & Industrial Cleaning Equipment Manufacturer India',
-    description: 'Ezytek Clean Pvt. Ltd. (Ezytek India) — Leading Automatic Car Wash Plant Manufacturer, High Pressure Washer Manufacturer & Industrial Cleaning Equipment Supplier in India. Explore Automatic Car Washers, Truck & Bus Washing Plants, Vacuum Cleaners, Floor Scrubbers & Car Wash Consumables.',
+    title: HOME_SEO.title,
+    description: HOME_SEO.description,
+    keywords: HOME_SEO.keywords,
     canonical: '/',
     jsonLd: [faqSchema(homeFaqs)],
   })
@@ -1522,7 +1635,7 @@ export function HomePage() {
         <SectionHeading
           badge="BUYER GUIDE & FAQS"
           title="Frequently Asked Questions"
-          subtitle="Answers to common questions about our Automatic Car Wash Machines, Touchless Car Wash Equipment, and High Pressure Water Compressors."
+          subtitle="Answers to common questions about Automatic Car Washing Plants, Car Washing Machines, Steam Washers, Turnkey Setups, and Industrial Cleaning Equipment."
           centered
         />
         <div className="public-faq-list">
@@ -1532,6 +1645,15 @@ export function HomePage() {
               <p>{faq.answer}</p>
             </details>
           ))}
+        </div>
+        <div className="public-seo-category-hub" aria-label="Browse all cleaning equipment categories">
+          <h3>Browse All Cleaning &amp; Car Wash Equipment Categories</h3>
+          <div className="public-seo-hub-links">
+            <Link to="/setup">Turnkey Car Washing Setup</Link>
+            {CATEGORY_SEO_LIST.map((entry) => (
+              <Link key={entry.slug} to={`/${entry.slug}`}>{entry.shortTerm}</Link>
+            ))}
+          </div>
         </div>
       </div>
     </RevealSection>
@@ -1701,8 +1823,9 @@ export function WorkProofPage() {
   const request = useRequest('/workproof')
   const productsReq = useRequest('/products?category=All')
   useSeo({
-    title: 'Car Wash Machine Demonstrations & Installation Videos | Ezytek Clean',
-    description: 'Watch real installation videos and live demonstrations of Ezytek Clean Automatic Car Wash Machines, Touchless Car Wash Systems, and High Pressure Washers.',
+    title: WORKPROOF_SEO.title,
+    description: WORKPROOF_SEO.description,
+    keywords: WORKPROOF_SEO.keywords,
     canonical: '/workproof',
     jsonLd: [breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Work Proof', path: '/workproof' }])],
   })

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ClipboardList, ImagePlus, LayoutDashboard, Package, Pencil, Trash2, Users, Video, Wrench, X } from 'lucide-react'
+import { ClipboardList, Eye, Film, ImagePlus, LayoutDashboard, Package, Pencil, ShieldCheck, Trash2, Users, Video, Wrench, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { SignOutButton } from './AccountPages'
 import { api, assetUrl } from './api'
-import { isPriceOnRequestCategory, PRODUCT_CATEGORIES, QUOTE_STATUSES } from './catalog'
+import {
+  ALL_ROLES, COMPLAINT_STATUSES, formatComplaintId, formatQuotationId,
+  getUserPermissions, getUserRoles, isPriceOnRequestCategory, PRODUCT_CATEGORIES, QUOTE_STATUSES,
+} from './catalog'
 import { applyNewYearDiscount, isNewYearAutoWasher, NEW_YEAR_YEAR } from './newYear'
 import { useAuth, useToast } from './context'
 import { useSeo } from './seo'
@@ -12,15 +15,13 @@ import { invalidateCache, useRequest } from './useRequest'
 import './admin.css'
 
 const navigation = [
-  ['/admin', 'Dashboard', LayoutDashboard],
-  ['/admin/products', 'Products', Package],
-  ['/admin/quotes', 'Quotations', ClipboardList],
-  ['/admin/complaints', 'Complaints', Wrench],
-  ['/admin/customers', 'Customers', Users],
-  ['/admin/workproof', 'Work Proof', Video],
+  ['/admin', 'Dashboard', LayoutDashboard, () => true],
+  ['/admin/products', 'Products', Package, (p) => p.canManageProducts],
+  ['/admin/quotes', 'Quotations', ClipboardList, (p) => p.canViewQuotes],
+  ['/admin/complaints', 'Complaints', Wrench, (p) => p.canViewComplaints],
+  ['/admin/customers', 'Customers', Users, (p) => p.canViewCustomers],
+  ['/admin/workproof', 'Work Proof', Video, (p) => p.canManageWorkProof],
 ]
-
-const complaintStatuses = ['Pending', 'Under Review', 'In Progress', 'Resolved', 'Rejected']
 const imageTypes = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
   gif: 'image/gif', heic: 'image/heic', heif: 'image/heif',
@@ -104,9 +105,13 @@ function ProductImage({ src, alt = '', className, loading }) {
 
 export function AdminLayout() {
   const { user } = useAuth()
+  const perms = getUserPermissions(user)
+  const roles = getUserRoles(user)
+  const allowedNav = navigation.filter(([, , , check]) => check(perms))
+
   useSeo({
-    title: 'Admin Panel | Ezytek Clean',
-    description: 'Ezytek Clean internal administration dashboard.',
+    title: `${perms.isAdmin ? 'Admin' : 'Staff'} Panel | Ezytek Clean`,
+    description: 'Ezytek Clean internal operations dashboard.',
     canonical: '/admin',
     noIndex: true,
   })
@@ -114,9 +119,12 @@ export function AdminLayout() {
   return (
     <div className="container admin-shell">
       <aside className="admin-sidebar">
-        <h2>Admin Panel</h2>
-        <nav aria-label="Admin navigation">
-          {navigation.map(([to, label, Icon]) => (
+        <h2>{perms.isAdmin ? 'Admin Panel' : 'Staff Portal'}</h2>
+        <div className="admin-role-pills" aria-label="Your roles">
+          {roles.map((r) => <span className="admin-role-pill" data-role={r} key={r}>{r}</span>)}
+        </div>
+        <nav aria-label="Staff navigation">
+          {allowedNav.map(([to, label, Icon]) => (
             <NavLink key={to} to={to} end={to === '/admin'}>
               <Icon size={17} aria-hidden="true" />{label}
             </NavLink>
@@ -127,29 +135,49 @@ export function AdminLayout() {
           <SignOutButton className="btn btn-secondary" />
         </div>
       </aside>
-      <section className="admin-main" aria-label="Admin workspace"><Outlet /></section>
+      <section className="admin-main" aria-label="Staff workspace"><Outlet /></section>
     </div>
   )
 }
 
 export function AdminDashboard() {
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
   const result = useRequest('/master')
+  const allowedShortcuts = navigation.slice(1).filter(([, , , check]) => check(perms))
 
   return (
     <>
-      <Heading title="Admin Dashboard" action={<Link className="btn btn-primary" to="/admin/product">Upload Product</Link>} />
+      <Heading
+        title={perms.isAdmin ? 'Admin Dashboard' : 'Operations Dashboard'}
+        action={perms.canManageProducts ? <Link className="btn btn-primary" to="/admin/product">Upload Product</Link> : null}
+      />
       <AdminData result={result}>
         {({ data }) => {
           const { stats, admin } = data ?? {}
           const totals = [
-            ['Products', stats?.totalProducts, '/admin/products'],
-            ['Registered customers', stats?.totalCustomers, '/admin/customers'],
-            ['Quotations', stats?.totalQuotes, '/admin/quotes'],
-            ['Pending quotations', stats?.pendingQuotes, '/admin/quotes'],
-          ]
+            perms.canManageProducts && ['Products', stats?.totalProducts, '/admin/products'],
+            perms.canViewCustomers && ['Registered customers', stats?.totalCustomers, '/admin/customers'],
+            perms.canViewQuotes && ['Quotations', stats?.totalQuotes, '/admin/quotes'],
+            perms.canViewQuotes && ['Pending quotations', stats?.pendingQuotes, '/admin/quotes'],
+            perms.canViewComplaints && ['Total complaints', stats?.totalComplaints, '/admin/complaints'],
+            perms.canViewComplaints && ['Pending complaints', stats?.pendingComplaints, '/admin/complaints'],
+            perms.canViewComplaints && ['In progress complaints', stats?.inProgressComplaints, '/admin/complaints'],
+          ].filter(Boolean)
+
           return (
             <>
-              {(admin?.userName || admin?.email) && <div className="admin-card admin-row"><div className="admin-row-label"><strong>{admin.userName}</strong><small>{admin.email}</small></div></div>}
+              {(admin?.userName || admin?.email) && (
+                <div className="admin-card admin-row">
+                  <div className="admin-row-label">
+                    <strong>{admin.userName}</strong>
+                    <small>{admin.email}</small>
+                  </div>
+                  <div className="admin-role-pills">
+                    {getUserRoles(admin).map((r) => <span className="admin-role-pill" data-role={r} key={r}>{r}</span>)}
+                  </div>
+                </div>
+              )}
               <div className="admin-metrics">
                 {totals.map(([label, value, to]) => (
                   <Link className="admin-card admin-metric" to={to} key={label}>
@@ -158,7 +186,7 @@ export function AdminDashboard() {
                 ))}
               </div>
               <div className="admin-metrics" aria-label="Dashboard shortcuts">
-                {navigation.slice(1).map(([to, label, Icon]) => (
+                {allowedShortcuts.map(([to, label, Icon]) => (
                   <Link className="admin-card admin-shortcut" to={to} key={to}><Icon size={17} aria-hidden="true" />{label}</Link>
                 ))}
               </div>
@@ -612,25 +640,130 @@ function ProductForm({ product }) {
   )
 }
 
+function CustomerRoleRow({ customer, canAssignRoles, isSelf, onUpdated }) {
+  const toast = useToast()
+  const initialRoles = getUserRoles(customer)
+  const [editing, setEditing] = useState(false)
+  const [selected, setSelected] = useState(initialRoles)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  function toggleRole(roleName) {
+    setSelected((prev) => {
+      if (prev.includes(roleName)) {
+        const next = prev.filter((r) => r !== roleName)
+        return next.length ? next : ['Customer']
+      }
+      return [...prev, roleName]
+    })
+  }
+
+  async function saveRoles(event) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const response = await api(`/master/users/${encodeURIComponent(customer._id)}/roles`, {
+        method: 'PATCH',
+        body: { roles: selected },
+      })
+      toast(`Roles updated for ${customer.userName}.`)
+      setEditing(false)
+      onUpdated?.(response.data)
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="admin-customer-item">
+      <div className="admin-row">
+        <div className="admin-row-label">
+          <strong>{customer.userName}{isSelf ? ' (You)' : ''}</strong>
+          <small>{customer.email}{customer.city ? ` · ${customer.city}` : ''}</small>
+        </div>
+        <div className="admin-role-pills">
+          {initialRoles.map((r) => <span className="admin-role-pill" data-role={r} key={r}>{r}</span>)}
+        </div>
+        {canAssignRoles && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => { setSelected(initialRoles); setError(''); setEditing((v) => !v) }}
+          >
+            <ShieldCheck size={14} aria-hidden="true" /> {editing ? 'Close' : 'Assign roles'}
+          </button>
+        )}
+      </div>
+      {editing && canAssignRoles && (
+        <form className="admin-role-editor" onSubmit={saveRoles}>
+          <div className="admin-role-checks">
+            {ALL_ROLES.map((roleName) => (
+              <label key={roleName} className="admin-role-check">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(roleName)}
+                  disabled={busy || (isSelf && roleName === 'Admin')}
+                  onChange={() => toggleRole(roleName)}
+                />
+                <span>{roleName}</span>
+              </label>
+            ))}
+          </div>
+          {error && <p className="admin-error" role="alert">{error}</p>}
+          <div className="admin-actions">
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save roles'}</button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
 export function AdminCustomers() {
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
   const result = useRequest('/master/costomer_data')
   const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('All')
 
   return (
     <>
-      <Heading title="Customers" />
-      <Search label="Search customers" value={search} change={setSearch} />
+      <Heading
+        title={perms.canAssignRoles ? 'Users & Role Access' : 'Registered Customers'}
+        action={!perms.canAssignRoles ? <span className="admin-readonly-pill"><Eye size={14} aria-hidden="true" /> Sales access</span> : null}
+      />
+      <div className="admin-complaint-tools">
+        <Search label="Search users by name, email, city or role" value={search} change={setSearch} />
+        <div className="filter-pills" aria-label="Filter users by role">
+          {['All', ...ALL_ROLES].map((r) => (
+            <button key={r} type="button" aria-pressed={roleFilter === r} onClick={() => setRoleFilter(r)}>{r}</button>
+          ))}
+        </div>
+      </div>
       <AdminData result={result}>
         {({ data = [] }) => {
-          const customers = data.filter((customer) => matches(search, customer.userName, customer.email, customer.city))
-          if (!customers.length) return <Empty>No customers found.</Empty>
+          const customers = data.filter((customer) => {
+            const roles = getUserRoles(customer)
+            if (roleFilter !== 'All' && !roles.includes(roleFilter)) return false
+            if (!search.trim()) return true
+            return matches(search, customer.userName, customer.email, customer.city, roles.join(' '))
+          })
+          if (!customers.length) return <Empty>No registered users found.</Empty>
           return (
             <div className="admin-card admin-list">
               {customers.map((customer) => (
-                <div className="admin-row" key={customer._id ?? customer.id ?? customer.email}>
-                  <div className="admin-row-label"><strong>{customer.userName}</strong><small>{customer.email}</small></div>
-                  {customer.city && <span>{customer.city}</span>}
-                </div>
+                <CustomerRoleRow
+                  key={customer._id ?? customer.id ?? customer.email}
+                  customer={customer}
+                  canAssignRoles={perms.canAssignRoles}
+                  isSelf={String(customer._id || customer.id) === String(user?._id || user?.id)}
+                  onUpdated={() => result.retry()}
+                />
               ))}
             </div>
           )
@@ -641,25 +774,30 @@ export function AdminCustomers() {
 }
 
 export function AdminQuotes() {
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
   const result = useRequest('/master/quotes')
   const [search, setSearch] = useState('')
 
   return (
     <>
-      <Heading title="Manage Quotations" />
-      <Search label="Search quotations" value={search} change={setSearch} />
+      <Heading
+        title="Quotations"
+        action={!perms.canManageQuotes ? <span className="admin-readonly-pill"><Eye size={14} aria-hidden="true" /> View only (Support Manager)</span> : null}
+      />
+      <Search label="Search quotations by ID, product, customer, phone" value={search} change={setSearch} />
       <AdminData result={result}>
         {({ data = [] }) => {
-          const quotes = data.filter((quote) => matches(search, reference(quote._id), quote.productName, quote.name || quote.companyName, quote.email, quote.phone))
+          const quotes = data.filter((quote) => matches(search, formatQuotationId(quote), reference(quote._id), quote.productName, quote.name || quote.companyName, quote.email, quote.phone))
           if (!quotes.length) return <Empty>No quotation requests found.</Empty>
-          return <div className="admin-records">{quotes.map((quote) => <QuoteCard quote={quote} key={quote._id} />)}</div>
+          return <div className="admin-records">{quotes.map((quote) => <QuoteCard quote={quote} canManage={perms.canManageQuotes} key={quote._id} />)}</div>
         }}
       </AdminData>
     </>
   )
 }
 
-function QuoteCard({ quote }) {
+function QuoteCard({ quote, canManage = false }) {
   const toast = useToast()
   const [saved, setSaved] = useState({ status: quote.status, notes: quote.adminNotes ?? '' })
   const [status, setStatus] = useState(saved.status)
@@ -668,10 +806,11 @@ function QuoteCard({ quote }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const quoteOnly = isPriceOnRequestCategory(quote.product?.category)
+  const ref = formatQuotationId(quote)
 
   async function submit(event) {
     event.preventDefault()
-    if (busy) return
+    if (busy || !canManage) return
     setBusy(true)
     setError('')
     try {
@@ -699,7 +838,12 @@ function QuoteCard({ quote }) {
   return (
     <article className="admin-card admin-record">
       <div className="admin-record-head">
-        <div><h2>{quote.productName || quote.product?.productName || 'Quotation'}</h2><p>{reference(quote._id)} · {date(quote.createdAt)}</p></div>
+        <div>
+          <span className="admin-ticket-ref">{ref}</span>
+          {quote.isGuest && <span className="admin-guest-pill">Guest</span>}
+          <h2>{quote.productName || quote.product?.productName || 'Quotation'}</h2>
+          <p>{date(quote.createdAt)}</p>
+        </div>
         <Badge status={saved.status} />
       </div>
       <dl className="admin-details">
@@ -710,10 +854,10 @@ function QuoteCard({ quote }) {
         <Detail label="Total">{money(quoteOnly ? null : quote.totalPrice)}</Detail>
       </dl>
       {quote.message && <p className="admin-record-text">{quote.message}</p>}
-      {editing ? (
+      {editing && canManage ? (
         <form className="admin-form admin-inline-form" onSubmit={submit}>
           <StatusField label="Quotation status" value={status} change={setStatus} options={QUOTE_STATUSES} disabled={busy} />
-          <label className="form-field">Admin notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows="2" maxLength={1000} disabled={busy} /></label>
+          <label className="form-field">Sales / Admin notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows="2" maxLength={1000} disabled={busy} /></label>
           {error && <p className="admin-error" role="alert">{error}</p>}
           <div className="admin-actions">
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
@@ -722,8 +866,12 @@ function QuoteCard({ quote }) {
         </form>
       ) : (
         <>
-          {saved.notes && <p className="admin-record-text">{saved.notes}</p>}
-          <button className="btn btn-secondary" type="button" onClick={openEditor}>Update quotation</button>
+          {saved.notes && <p className="admin-record-text"><strong>Notes:</strong> {saved.notes}</p>}
+          {canManage ? (
+            <button className="btn btn-secondary" type="button" onClick={openEditor}>Update quotation</button>
+          ) : (
+            <span className="admin-readonly-note"><Eye size={13} aria-hidden="true" /> Read-only view</span>
+          )}
         </>
       )}
     </article>
@@ -832,11 +980,13 @@ export function AdminWorkProof() {
   )
 }
 
-function complaintRef(id) {
-  return id ? `SRV-${String(id).slice(-6).toUpperCase()}` : '—'
+function normalizeAdminComplaintStatus(status) {
+  return status === 'Under Review' ? 'In Progress' : (status || 'Pending')
 }
 
 export function AdminComplaints() {
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
@@ -845,24 +995,31 @@ export function AdminComplaints() {
 
   return (
     <>
-      <Heading title="Service Complaints Dashboard" />
+      <Heading
+        title="Service Complaints Dashboard"
+        action={!perms.canManageComplaints ? <span className="admin-readonly-pill"><Eye size={14} aria-hidden="true" /> View only (Sales Manager)</span> : null}
+      />
       <AdminData result={result}>
         {({ complaints = [], pagination }) => {
           const total = pagination?.totalComplaints ?? complaints.length
-          const pending = complaints.filter((c) => ['Pending', 'Under Review'].includes(c.status)).length
-          const inProgress = complaints.filter((c) => c.status === 'In Progress').length
-          const resolved = complaints.filter((c) => c.status === 'Resolved').length
+          const pending = complaints.filter((c) => normalizeAdminComplaintStatus(c.status) === 'Pending').length
+          const inProgress = complaints.filter((c) => normalizeAdminComplaintStatus(c.status) === 'In Progress').length
+          const resolved = complaints.filter((c) => normalizeAdminComplaintStatus(c.status) === 'Resolved').length
+          const rejected = complaints.filter((c) => normalizeAdminComplaintStatus(c.status) === 'Rejected').length
 
           const filtered = complaints.filter((complaint) => {
-            if (statusFilter !== 'All' && complaint.status !== statusFilter) return false
+            const st = normalizeAdminComplaintStatus(complaint.status)
+            if (statusFilter !== 'All' && st !== statusFilter) return false
             if (!search.trim()) return true
             return matches(
               search,
-              complaintRef(complaint._id),
+              formatComplaintId(complaint),
               complaint.complaintType,
+              complaint.customerName,
+              complaint.customerEmail,
+              complaint.customerPhone,
               complaint.userId?.userName,
               complaint.userId?.email,
-              complaint.userId?.city,
               complaint.productName,
               complaint.productCategory,
               complaint.quotationId,
@@ -874,14 +1031,15 @@ export function AdminComplaints() {
             <>
               <div className="admin-metrics">
                 <div className="admin-card admin-metric"><strong>{total}</strong><span>Total tickets</span></div>
-                <div className="admin-card admin-metric"><strong>{pending}</strong><span>Pending / Review</span></div>
+                <div className="admin-card admin-metric"><strong>{pending}</strong><span>Pending</span></div>
                 <div className="admin-card admin-metric"><strong>{inProgress}</strong><span>In Progress</span></div>
                 <div className="admin-card admin-metric"><strong>{resolved}</strong><span>Resolved</span></div>
+                <div className="admin-card admin-metric"><strong>{rejected}</strong><span>Rejected</span></div>
               </div>
               <div className="admin-complaint-tools">
-                <Search label="Search service tickets" value={search} change={setSearch} />
+                <Search label="Search by Complaint ID, phone, customer, product" value={search} change={setSearch} />
                 <div className="filter-pills" aria-label="Filter complaints by status">
-                  {['All', ...complaintStatuses].map((status) => (
+                  {['All', ...COMPLAINT_STATUSES].map((status) => (
                     <button key={status} type="button" aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>
                       {status}
                     </button>
@@ -889,24 +1047,36 @@ export function AdminComplaints() {
                 </div>
               </div>
               {filtered.length ? <div className="admin-records">
-                {filtered.map((complaint) => (
-                  <Link className="admin-card admin-record admin-complaint-card" key={complaint._id} to={`/admin/complaints/${encodeURIComponent(complaint._id)}`}>
-                    <div className="admin-record-head">
-                      <div>
-                        <span className="admin-ticket-ref">{complaintRef(complaint._id)}</span>
-                        <h2>{complaint.complaintType}</h2>
-                        <p>{complaint.userId?.userName || complaint.userId?.email || 'Customer'}{complaint.userId?.city ? ` · ${complaint.userId.city}` : ''} · {date(complaint.createdAt)}</p>
+                {filtered.map((complaint) => {
+                  const displayName = complaint.customerName || complaint.userId?.userName || complaint.customerEmail || 'Customer'
+                  const imgCount = complaint.attachments?.images?.length || 0
+                  const vidCount = complaint.attachments?.videos?.length || 0
+                  return (
+                    <Link className="admin-card admin-record admin-complaint-card" key={complaint._id} to={`/admin/complaints/${encodeURIComponent(complaint._id)}`}>
+                      <div className="admin-record-head">
+                        <div>
+                          <span className="admin-ticket-ref">{formatComplaintId(complaint)}</span>
+                          {complaint.isGuest && <span className="admin-guest-pill">Guest</span>}
+                          <h2>{complaint.complaintType}</h2>
+                          <p>{displayName}{complaint.customerPhone ? ` · ${complaint.customerPhone}` : ''} · {date(complaint.createdAt)}</p>
+                        </div>
+                        <Badge status={normalizeAdminComplaintStatus(complaint.status)} />
                       </div>
-                      <Badge status={complaint.status} />
-                    </div>
-                    <p className="admin-record-text">{complaint.description}</p>
-                    <dl className="admin-details">
-                      {complaint.productCategory && <Detail label="Category">{complaint.productCategory}</Detail>}
-                      {complaint.productName && <Detail label="Product">{complaint.productName}</Detail>}
-                      {complaint.quotationId && <Detail label="Product Number">{complaint.quotationId}</Detail>}
-                    </dl>
-                  </Link>
-                ))}
+                      <p className="admin-record-text">{complaint.description}</p>
+                      <dl className="admin-details">
+                        {complaint.productCategory && <Detail label="Category">{complaint.productCategory}</Detail>}
+                        {complaint.productName && <Detail label="Product">{complaint.productName}</Detail>}
+                        {complaint.quotationId && <Detail label="Product Number">{complaint.quotationId}</Detail>}
+                      </dl>
+                      {(imgCount > 0 || vidCount > 0) && (
+                        <div className="admin-media-count">
+                          {imgCount > 0 && <span><ImagePlus size={13} aria-hidden="true" /> {imgCount} photo{imgCount > 1 ? 's' : ''}</span>}
+                          {vidCount > 0 && <span><Film size={13} aria-hidden="true" /> {vidCount} video{vidCount > 1 ? 's' : ''}</span>}
+                        </div>
+                      )}
+                    </Link>
+                  )
+                })}
               </div> : <Empty>No matching service complaints found.</Empty>}
               {Boolean(pagination && (pagination.hasPrevPage || pagination.hasNextPage)) && (
                 <nav className="admin-pagination" aria-label="Complaints pages">
@@ -924,6 +1094,8 @@ export function AdminComplaints() {
 }
 
 export function AdminComplaintDetail() {
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
   const { id } = useParams()
   const validId = id && /^[a-f\d]{24}$/i.test(id)
   const result = useRequest(validId ? `/master/complaints/${encodeURIComponent(id)}` : null)
@@ -932,31 +1104,40 @@ export function AdminComplaintDetail() {
     <>
       <Heading title="Service Complaint Details" action={<Link className="btn btn-secondary" to="/admin/complaints">Back to Complaints</Link>} />
       {validId ? <AdminData result={result}>
-        {({ complaint }) => complaint ? <ComplaintRecord key={id} complaint={complaint} /> : <Empty>Complaint not found.</Empty>}
+        {({ complaint }) => complaint ? <ComplaintRecord key={id} complaint={complaint} canManage={perms.canManageComplaints} /> : <Empty>Complaint not found.</Empty>}
       </AdminData> : <Empty>Invalid complaint ID.</Empty>}
     </>
   )
 }
 
-function ComplaintRecord({ complaint }) {
-  const [status, setStatus] = useState(complaint.status)
+function ComplaintRecord({ complaint, canManage = false }) {
+  const initialStatus = normalizeAdminComplaintStatus(complaint.status)
+  const [status, setStatus] = useState(initialStatus)
+  const [resolutionNote, setResolutionNote] = useState(complaint.resolutionNote || '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const toast = useToast()
   const navigate = useNavigate()
   const customer = complaint.userId
+  const name = complaint.customerName || customer?.userName || 'Guest Customer'
+  const email = complaint.customerEmail || customer?.email || ''
+  const phone = complaint.customerPhone || ''
+  const address = complaint.customerAddress || customer?.city || ''
+  const ref = formatComplaintId(complaint)
+  const images = Array.isArray(complaint.attachments?.images) ? complaint.attachments.images : []
+  const videos = Array.isArray(complaint.attachments?.videos) ? complaint.attachments.videos : []
 
   async function submit(event) {
     event.preventDefault()
-    if (busy || status === complaint.status) return
+    if (busy || !canManage) return
     setBusy(true)
     setError('')
     try {
       const response = await api(`/master/complaints/${encodeURIComponent(complaint._id)}/status`, {
         method: 'PATCH',
-        body: { status },
+        body: { status, resolutionNote: resolutionNote.trim() },
       })
-      toast(`Complaint status updated to ${response.complaint?.status ?? status}.`)
+      toast(`Complaint ${ref} updated to ${response.complaint?.status ?? status}.`)
       navigate('/admin/complaints')
     } catch (failure) {
       setError(failure.message)
@@ -969,37 +1150,92 @@ function ComplaintRecord({ complaint }) {
     <article className="admin-card admin-record">
       <div className="admin-record-head">
         <div>
-          <span className="admin-ticket-ref">{complaintRef(complaint._id)}</span>
+          <span className="admin-ticket-ref">{ref}</span>
+          {complaint.isGuest && <span className="admin-guest-pill">Guest</span>}
           <h2>{complaint.complaintType}</h2>
           <p>Submitted on {date(complaint.createdAt)}</p>
         </div>
-        <Badge status={complaint.status} />
+        <Badge status={initialStatus} />
       </div>
       <div className="admin-complaint-desc-box">
         <strong>Reported Issue</strong>
         <p className="admin-record-text">{complaint.description}</p>
       </div>
       <dl className="admin-details">
-        <Detail label="Customer">{customer?.userName}</Detail>
-        <Detail label="Email">{customer?.email}</Detail>
-        <Detail label="City">{customer?.city}</Detail>
+        <Detail label="Customer">{name}</Detail>
+        {phone && <Detail label="Mobile"><a href={`tel:${phone}`}>{phone}</a></Detail>}
+        {email && <Detail label="Email">{email}</Detail>}
+        {address && <Detail label="Address / City">{address}</Detail>}
         <Detail label="Submitted">{date(complaint.createdAt)}</Detail>
         {complaint.productCategory && <Detail label="Product category">{complaint.productCategory}</Detail>}
         {complaint.productName && <Detail label="Product">{complaint.productName}</Detail>}
         {complaint.quotationId && <Detail label="Product Number">{complaint.quotationId}</Detail>}
       </dl>
-      {customer?.email && (
-        <div className="admin-actions">
-          <a className="btn btn-secondary" href={`mailto:${customer.email}?subject=${encodeURIComponent(`Service Ticket ${complaintRef(complaint._id)} Update - Ezytek Clean`)}`}>
+
+      {(images.length > 0 || videos.length > 0) && (
+        <div className="admin-media-section">
+          {images.length > 0 && (
+            <div>
+              <strong>Attached Photos ({images.length})</strong>
+              <div className="admin-media-grid">
+                {images.map((src, idx) => {
+                  const resolved = assetUrl(src)
+                  return (
+                    <a key={`${src}-${idx}`} href={resolved} target="_blank" rel="noopener noreferrer" className="admin-media-thumb">
+                      <img src={resolved} alt={`Complaint photo ${idx + 1}`} loading="lazy" />
+                    </a>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          {videos.length > 0 && (
+            <div>
+              <strong>Attached Videos ({videos.length})</strong>
+              <div className="admin-video-grid">
+                {videos.map((src, idx) => {
+                  const resolved = assetUrl(src)
+                  return (
+                    <div key={`${src}-${idx}`} className="admin-video-item">
+                      <video controls preload="metadata" playsInline src={resolved} />
+                      <a href={resolved} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">Open video #{idx + 1}</a>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {email && (
+        <div className="admin-actions" style={{ marginTop: 12 }}>
+          <a className="btn btn-secondary" href={`mailto:${email}?subject=${encodeURIComponent(`Complaint ${ref} Update - Ezytek Clean`)}`}>
             Email customer
           </a>
         </div>
       )}
-      <form className="admin-form admin-inline-form" onSubmit={submit}>
-        <StatusField label="Update ticket status" value={status} change={setStatus} options={complaintStatuses} disabled={busy} />
-        {error && <p className="admin-error" role="alert">{error}</p>}
-        <div><button className="btn btn-primary" disabled={busy || status === complaint.status}>{busy ? 'Saving…' : 'Save status'}</button></div>
-      </form>
+
+      {canManage ? (
+        <form className="admin-form admin-inline-form" onSubmit={submit}>
+          <StatusField label="Update complaint status" value={status} change={setStatus} options={COMPLAINT_STATUSES} disabled={busy} />
+          <label className="form-field">Resolution / Support note (visible to customer on tracking)
+            <textarea value={resolutionNote} onChange={(e) => setResolutionNote(e.target.value)} rows="3" maxLength={2000} placeholder="Add technician visit update, resolution details, or rejection reason…" disabled={busy} />
+          </label>
+          {error && <p className="admin-error" role="alert">{error}</p>}
+          <div><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save status & note'}</button></div>
+        </form>
+      ) : (
+        <div className="admin-inline-form">
+          {complaint.resolutionNote && (
+            <div className="admin-complaint-desc-box" style={{ marginBottom: 8 }}>
+              <strong>Support Team Note</strong>
+              <p className="admin-record-text">{complaint.resolutionNote}</p>
+            </div>
+          )}
+          <span className="admin-readonly-pill"><Eye size={14} aria-hidden="true" /> Read-only access — only Admin or Support Manager can change complaint status.</span>
+        </div>
+      )}
     </article>
   )
 }
