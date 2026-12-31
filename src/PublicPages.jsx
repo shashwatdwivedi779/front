@@ -425,6 +425,7 @@ export function ProductPage() {
   const request = useRequest(directById ? '/products/' + encodeURIComponent(id) : '/products?category=All')
   const shortlist = useShortlist()
   const [gallery, setGallery] = useState({ id: null, index: 0 })
+  const videoStripRef = useRef(null)
 
   let product = null
   let relatedProducts = []
@@ -518,33 +519,41 @@ export function ProductPage() {
         const hasSpecs = specsText.length > 0
         const hasTechnical = technical.length > 0
         const hasVideos = productVideos.length > 0
+        const hasManyVideos = productVideos.length > 2
 
-        // Smart balanced placement for all combinations of (Specs, Technical, Videos)
-        // Left column holds Gallery + optional secondary card; Right column holds Summary + optional secondary card
+        function scrollVideos(direction) {
+          const node = videoStripRef.current
+          if (!node) return
+          node.scrollBy({ left: direction * Math.max(200, node.clientWidth * 0.78), behavior: 'smooth' })
+        }
+
+        // Videos always sit directly beneath Images (matching Images column width, 2-up with horizontal scroll for >2)
         const specsInLeft = hasSpecs
         const technicalInLeft = !hasSpecs && hasTechnical && !hasVideos
         const technicalInRight = hasTechnical && !technicalInLeft
-        const videosInLeft = hasVideos && !hasSpecs
-        const videosBelowGrid = hasVideos && !videosInLeft
 
-        const videoOverviewCards = productVideos.map((video, index) => (
-          <article className="public-panel public-video-overview-card" key={video.key}>
-            <div className="public-video-overview-head">
-              <span className="public-video-overview-icon" aria-hidden="true"><Video size={18} /></span>
-              <h3>{productVideos.length > 1 ? `${product.productName} (${index + 1})` : product.productName}</h3>
+        const videoCards = productVideos.map((video, index) => (
+          <article className="public-detail-video-tile" key={video.key}>
+            <div className="public-detail-video-head">
+              <span className="public-detail-video-icon" aria-hidden="true">
+                <Video size={14} />
+              </span>
+              <h3 title={productVideos.length > 1 ? `${product.productName} (${index + 1})` : product.productName}>
+                {productVideos.length > 1 ? `${product.productName} (${index + 1})` : product.productName}
+              </h3>
             </div>
-            {video.description && <p className="public-video-overview-desc">{video.description}</p>}
             <a
-              className="btn btn-secondary public-video-overview-btn"
+              className="public-detail-video-btn"
               href={'https://www.youtube.com/watch?v=' + video.youtubeId}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={'Watch ' + (video.description || product.productName) + ' video on YouTube'}
+              aria-label={`Watch ${product.productName} video ${index + 1} on YouTube`}
             >
-              <Video size={16} aria-hidden="true" /> Watch video
+              <Video size={13} aria-hidden="true" /> Watch video
             </a>
           </article>
         ))
+
         const specsSection = (className = '') => (
           <section className={'public-panel public-equipment-specs' + (className ? ' ' + className : '')} aria-labelledby="product-specifications-heading">
             <h2 id="product-specifications-heading">Equipment specifications</h2>
@@ -577,14 +586,34 @@ export function ProductPage() {
                     <WebProductImage source={source} alt="" />
                   </button>)}</div>}
               </section>
-              {specsInLeft && specsSection()}
-              {technicalInLeft && technicalSection()}
-              {videosInLeft && (
-                <section className="public-detail-videos" aria-labelledby="video-overview-heading">
-                  <h2 id="video-overview-heading">Video overview</h2>
-                  <div className="public-video-overview-stack">{videoOverviewCards}</div>
+              {hasVideos && (
+                <section className="public-panel public-detail-videos" aria-labelledby="video-overview-heading">
+                  <div className="public-detail-videos-head">
+                    <div className="public-detail-videos-title">
+                      <h2 id="video-overview-heading">Videos</h2>
+                      <span className="public-count-pill">{productVideos.length}</span>
+                    </div>
+                    {hasManyVideos && (
+                      <div className="public-group-arrows">
+                        <button type="button" aria-label="Scroll videos left" onClick={() => scrollVideos(-1)}>
+                          <ChevronLeft size={16} aria-hidden="true" />
+                        </button>
+                        <button type="button" aria-label="Scroll videos right" onClick={() => scrollVideos(1)}>
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div
+                    ref={videoStripRef}
+                    className={'public-detail-videos-track' + (hasManyVideos ? ' is-scrollable' : '')}
+                  >
+                    {videoCards}
+                  </div>
                 </section>
               )}
+              {specsInLeft && specsSection()}
+              {technicalInLeft && technicalSection()}
             </div>
             <div className="public-detail-column">
               <section className="public-product-summary" aria-labelledby="product-description-heading">
@@ -625,12 +654,6 @@ export function ProductPage() {
               {technicalInRight && technicalSection()}
             </div>
           </div>
-          {videosBelowGrid && (
-            <section className="public-section" aria-labelledby="video-overview-heading">
-              <SectionHeading title="Video overview" />
-              <div className="public-video-overview-grid">{videoOverviewCards}</div>
-            </section>
-          )}
         </>
       })()}
       {related.length > 0 && <section className="public-section">
