@@ -689,11 +689,125 @@ export function QuotePage() {
   </section>
 }
 
+const QUOTE_SUCCESS_PATH = '/quote/quotation_sends_successfully'
+const QUOTE_SUCCESS_STORAGE_KEY = 'ezytek_last_quote_success'
+
+function saveQuoteSuccessSummary(summary) {
+  try {
+    window.sessionStorage.setItem(QUOTE_SUCCESS_STORAGE_KEY, JSON.stringify(summary))
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function readQuoteSuccessSummary() {
+  try {
+    const raw = window.sessionStorage.getItem(QUOTE_SUCCESS_STORAGE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+export function QuoteSuccessPage() {
+  const location = useLocation()
+  const { user } = useAuth()
+  const toast = useToast()
+  const isCustomer = Boolean(user && !getUserPermissions(user).isStaff)
+
+  useSeo({
+    title: 'Quotation Request Received | Ezytek Clean',
+    description: 'Your equipment quotation request has been received by Ezytek Clean Pvt. Ltd. Our engineering team will reach out shortly.',
+    canonical: QUOTE_SUCCESS_PATH,
+    noIndex: true,
+  })
+
+  const quoteSummary = useMemo(
+    () => location.state?.quoteSummary || readQuoteSuccessSummary(),
+    [location.state],
+  )
+
+  const defaultWaHref = whatsappUrl(
+    SALES_PHONES[0].whatsapp,
+    'Hello Ezytek Clean, I just submitted a quotation request on your website and would like to connect with the sales team.',
+  )
+  const waHref = quoteSummary?.waHref || defaultWaHref
+  const trackTo = quoteSummary?.refCode
+    ? '/track?type=quotation&id=' + encodeURIComponent(quoteSummary.refCode)
+    : '/track?type=quotation'
+
+  return (
+    <section className="container public-page">
+      <div className="public-panel" style={{ maxWidth: 680, margin: '0 auto', display: 'grid', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <CheckCircle2 size={28} color="#16a34a" aria-hidden="true" style={{ flexShrink: 0 }} />
+          <div>
+            <h1 style={{ margin: 0, fontSize: 'clamp(1.35rem, 2.4vw, 1.75rem)' }}>Quotation Request Received</h1>
+            <p className="public-muted" style={{ margin: '4px 0 0' }}>
+              Thank you! Your quotation request has been submitted successfully. Our engineering &amp; sales team will contact you shortly.
+            </p>
+          </div>
+        </div>
+
+        {quoteSummary?.refCode && (
+          <div style={{ padding: '14px 16px', borderRadius: 12, background: 'var(--bg)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <small className="public-muted" style={{ display: 'block' }}>Your Quotation ID</small>
+              <strong style={{ fontSize: '1.25rem', letterSpacing: '0.03em' }}>{quoteSummary.refCode}</strong>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                navigator.clipboard?.writeText(quoteSummary.refCode).catch(() => {})
+                toast('Quotation ID copied!')
+              }}
+            >
+              Copy ID
+            </button>
+          </div>
+        )}
+
+        {quoteSummary?.productName && (
+          <dl className="public-quote-amounts" style={{ margin: 0 }}>
+            <div><dt>Equipment</dt><dd>{quoteSummary.productName}</dd></div>
+            {quoteSummary.quantity && <div><dt>Quantity</dt><dd>{quoteSummary.quantity}</dd></div>}
+            {quoteSummary.name && <div><dt>Name</dt><dd>{quoteSummary.name}</dd></div>}
+            {quoteSummary.phone && <div><dt>Phone</dt><dd>{quoteSummary.phone}</dd></div>}
+          </dl>
+        )}
+
+        <p className="public-muted" style={{ margin: 0 }}>
+          {quoteSummary?.refCode
+            ? 'Save your unique Quotation ID above to check live status updates anytime — no login needed.'
+            : 'You can track your quotation status anytime using your Quotation ID, or chat directly with our sales team on WhatsApp.'}
+        </p>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <a className="btn btn-primary" href={waHref} target="_blank" rel="noopener noreferrer">
+            Continue on WhatsApp <ArrowRight size={16} aria-hidden="true" />
+          </a>
+          <Link className="btn btn-secondary" to={trackTo}>
+            Track Quotation Status
+          </Link>
+          {isCustomer && (
+            <Link className="btn btn-secondary" to="/quotes">
+              View My Quotations
+            </Link>
+          )}
+          <Link className="btn btn-secondary" to="/catalog">
+            Browse More Equipment
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function QuoteForm({ product, user, email, userName }) {
   const navigate = useNavigate()
   const [quantity, setQuantity] = useState('1')
   const [submitting, setSubmitting] = useState(false)
-  const [submittedQuote, setSubmittedQuote] = useState(null)
   const [error, setError] = useState('')
   const submitLock = useRef(false)
   const toast = useToast()
@@ -736,68 +850,39 @@ function QuoteForm({ product, user, email, userName }) {
       ].filter(Boolean).join('\n')
       const waHref = whatsappUrl('919217175025', waText)
 
-      if (user && !getUserPermissions(user).isStaff) {
-        toast(`Quotation ${refCode} submitted. Opening WhatsApp…`)
-        navigate('/quotes', {
-          replace: true,
-          state: {
-            recentQuote: { ...created, product },
-            whatsappHref: waHref,
-          },
-        })
-        window.setTimeout(() => {
-          window.location.assign(waHref)
-        }, 150)
-      } else {
-        setSubmittedQuote({ refCode, waHref, quote: created })
-        toast(`Quotation ${refCode} submitted! Save your Quotation ID to track status.`)
-        window.open(waHref, '_blank', 'noopener,noreferrer')
+      const quoteSummary = {
+        refCode,
+        productName: product.productName,
+        category: product.category,
+        quantity: contact.quantity,
+        name: contact.name,
+        phone: contact.phone,
+        email: contact.email,
+        waHref,
+        productPath: productPath(product),
+        createdAt: created.createdAt || new Date().toISOString(),
       }
+      saveQuoteSuccessSummary(quoteSummary)
+      toast(`Quotation ${refCode} submitted! Opening WhatsApp…`)
+      navigate(QUOTE_SUCCESS_PATH, {
+        replace: true,
+        state: {
+          quoteSummary,
+          recentQuote: { ...created, product },
+        },
+      })
+      window.setTimeout(() => {
+        const popup = window.open(waHref, '_blank', 'noopener,noreferrer')
+        if (!popup) {
+          window.location.assign(waHref)
+        }
+      }, 250)
     } catch (failure) {
       setError(failure.message || 'Could not send your request.')
     } finally {
       submitLock.current = false
       setSubmitting(false)
     }
-  }
-
-  if (submittedQuote) {
-    return (
-      <div className="public-panel" style={{ maxWidth: 640, display: 'grid', gap: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <CheckCircle2 size={24} color="#16a34a" aria-hidden="true" />
-          <h2 style={{ margin: 0 }}>Quotation Request Submitted</h2>
-        </div>
-        <p className="public-muted" style={{ margin: 0 }}>
-          Save your unique Quotation ID below to check live status updates anytime — no login needed.
-        </p>
-        <div style={{ padding: '14px 16px', borderRadius: 12, background: 'var(--bg)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <small className="public-muted" style={{ display: 'block' }}>Your Quotation ID</small>
-            <strong style={{ fontSize: '1.25rem', letterSpacing: '0.03em' }}>{submittedQuote.refCode}</strong>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              navigator.clipboard?.writeText(submittedQuote.refCode).catch(() => {})
-              toast('Quotation ID copied!')
-            }}
-          >
-            Copy ID
-          </button>
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <a className="btn btn-primary" href={submittedQuote.waHref} target="_blank" rel="noopener noreferrer">
-            Continue on WhatsApp <ArrowRight size={16} aria-hidden="true" />
-          </a>
-          <Link className="btn btn-secondary" to={'/track?type=quotation&id=' + encodeURIComponent(submittedQuote.refCode)}>
-            Track Quotation Status
-          </Link>
-          <Link className="btn btn-secondary" to="/catalog">Browse More Equipment</Link>
-        </div>
-      </div>
-    )
   }
 
   return <div className="public-quote-layout">

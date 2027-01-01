@@ -3,7 +3,7 @@ import { ArrowUp, Heart, House, LayoutGrid, Mail, MapPin, Phone, Search, UserRou
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { getUserPermissions, getUserRoles, SALES_PHONES, whatsappUrl } from './catalog'
 import { NewYearBrandBadge, NewYearHeaderAccent, NewYearThemeController } from './newYear'
-import { CatalogPage, HomePage, InfoPage, ProductPage, QuotePage, SavedPage, WorkProofPage } from './PublicPages'
+import { CatalogPage, HomePage, InfoPage, ProductPage, QuotePage, QuoteSuccessPage, SavedPage, WorkProofPage } from './PublicPages'
 import { useAuth } from './context'
 import { breadcrumbSchema, faqSchema, useSeo } from './seo'
 import { CATEGORY_SEO_LIST, categoryPath, SETUP_SEO } from './seoCatalog'
@@ -331,6 +331,7 @@ export default function App() {
       <Route path="login" element={<AuthPage />} />
       <Route path="reset-password" element={<ResetPasswordPage />} />
       <Route path="account" element={<AccountPage />} />
+      <Route path="quote/quotation_sends_successfully" element={<QuoteSuccessPage />} />
       <Route path="quote/:id" element={<QuotePage />} />
       <Route path="complaints" element={<ComplaintsPage />} />
       <Route path="complaints/new" element={<NewComplaintPage />} />

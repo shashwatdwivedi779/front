@@ -571,7 +571,27 @@ async function renderHtmlForRoute(req) {
     Boolean(req.query.search) ||
     Number(req.query.page) > 1
 
-  const resolved = isNoIndex ? null : await resolveRouteSeo(cleanPath, req.query)
+  const resolved =
+    cleanPath === '/quote/quotation_sends_successfully'
+      ? {
+          title: 'Quotation Request Received | Ezytek Clean',
+          description: 'Your equipment quotation request has been submitted successfully to Ezytek Clean Pvt. Ltd.',
+          canonicalPath: '/quote/quotation_sends_successfully',
+          ogType: 'website',
+          ogImage: DEFAULT_OG_IMAGE,
+          schemas: [],
+          ssrHtml: renderSsrFallbackHtml({
+            h1: 'Quotation Request Received',
+            description: 'Thank you! Your quotation request has been submitted successfully to Ezytek Clean Pvt. Ltd. Our sales & engineering team will contact you shortly.',
+            links: [
+              { href: '/track?type=quotation', label: 'Track Quotation Status' },
+              { href: '/catalog', label: 'Browse Equipment Catalog' },
+            ],
+          }),
+        }
+      : isNoIndex
+        ? null
+        : await resolveRouteSeo(cleanPath, req.query)
   const canonicalPath = resolved?.canonicalPath
     ? resolved.canonicalPath
     : cleanPath === '/info' && req.query.topic
